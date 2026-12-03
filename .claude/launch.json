@@ -1,3 +1,0 @@
-{"version":"0.0.1","configurations":[
- {"name":"shoplite","runtimeExecutable":"uv","runtimeArgs":["run","uvicorn","target_api.shoplite:app","--port","8001"],"port":8001,"env":{"SHOPLITE_FAULTS":"F1,F2,F3,F4"}},
- {"name":"sentinel","runtimeExecutable":"uv","runtimeArgs":["run","uvicorn","server.main:app","--port","8000"],"port":8000}]}
