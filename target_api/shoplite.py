@@ -170,3 +170,23 @@ def search(q: str = ""):
 def reset_route():
     reset()
     return {"ok": True}
+
+
+class FaultsIn(BaseModel):
+    faults: list[str]
+
+
+# Demo-only bug switches, so the UI can "apply a fix" and SentinelAPI can prove it worked.
+@app.get("/__faults", include_in_schema=False)
+def get_faults():
+    return {"faults": sorted(FAULTS)}
+
+
+@app.post("/__faults", include_in_schema=False)
+def set_faults(body: FaultsIn):
+    unknown = set(body.faults) - {"F1", "F2", "F3", "F4"}
+    if unknown:
+        raise HTTPException(422, f"Unknown faults {sorted(unknown)}; use F1-F4")
+    FAULTS.clear()
+    FAULTS.update(body.faults)
+    return {"faults": sorted(FAULTS)}

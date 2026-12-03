@@ -1,0 +1,15 @@
+{
+  "base_url": "http://localhost:8001",
+  "reset_path": "/__reset",
+  "planner": "rules",
+  "fail_on": "high",
+  "users": {
+    "user_a": {"email": "alice@shoplite.test", "password": "alice123"},
+    "user_b": {"email": "bob@shoplite.test", "password": "bob123"}
+  },
+  "goals": [
+    "Users must not be able to see each other's orders",
+    "Placing an order must reduce stock correctly",
+    "All answers must follow the API description"
+  ]
+}

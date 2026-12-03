@@ -3,190 +3,538 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
 <title>SentinelAPI</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
-:root{--bg:#0a0e14;--panel:#111722;--panel2:#161e2c;--line:#222c3d;--text:#d7dfeb;--muted:#7d8aa0;--accent:#22d3ee;--red:#f43f5e;--green:#22c55e;--amber:#f59e0b;--mono:'JetBrains Mono',monospace}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
-aside{width:232px;background:var(--panel);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px;flex-shrink:0}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;margin:0 6px 22px}
-.brand .logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#22d3ee,#0e7490);display:grid;place-items:center;color:#06141a;font-family:var(--mono);font-weight:700}
-.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--muted);cursor:pointer;font-weight:500;border:1px solid transparent}
-.nav:hover{background:var(--panel2);color:var(--text)}.nav.active{background:rgba(34,211,238,.08);color:var(--accent);border-color:rgba(34,211,238,.25)}
-.nav .count{margin-left:auto;background:var(--red);color:#fff;font-size:11px;border-radius:10px;padding:0 7px;font-family:var(--mono)}
-.foot{margin-top:auto;color:var(--muted);font-size:12px;padding:10px;border-top:1px solid var(--line)}
-.foot b{color:var(--accent);font-weight:500}
-main{flex:1;overflow:auto;padding:28px 34px}
-h1{font-size:22px;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 24px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
-.stat .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.stat .v{font-size:26px;font-weight:700;margin-top:6px;font-family:var(--mono)}
-.btn{background:var(--accent);color:#06141a;border:0;border-radius:9px;padding:11px 20px;font-weight:600;cursor:pointer;font-size:14px;display:inline-flex;gap:8px;align-items:center}
-.btn:hover{filter:brightness(1.1)}.btn:disabled{opacity:.5;cursor:default}.btn.big{padding:16px 28px;font-size:16px}
-.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
-table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:10px 12px;border-bottom:1px solid var(--line)}
-td{padding:10px 12px;border-bottom:1px solid var(--line)}tr:last-child td{border:0}
+:root{
+  --bg:#0a0a0a; --surface:#111111; --raised:#171717; --line:#262626; --line-strong:#3a3a3a;
+  --text:#fafafa; --muted:#a3a3a3; --faint:#808080;
+  --accent:#ff6b1a; --accent-hover:#ff8240; --on-accent:#0a0a0a;
+  --pass:#4ade80; --fail:#f87171; --fail-bg:rgb(248 113 113 / .1);
+  --mono:'JetBrains Mono',ui-monospace,monospace; --sans:'IBM Plex Sans',system-ui,sans-serif;
+  --ease-out:cubic-bezier(.23,1,.32,1); --ease-drawer:cubic-bezier(.32,.72,0,1);
+  --r:8px;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark;scrollbar-color:var(--line-strong) var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans);display:flex;min-height:100vh;-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent);color:var(--on-accent)}
+input,textarea,select{caret-color:var(--accent)}
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:16px;height:16px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,h3{text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:26px;font-weight:600}
+h2{font-size:17px;font-weight:600}
+h3{font-size:14px;font-weight:600}
+.num,.mono,td,.stat-v{font-variant-numeric:tabular-nums}
 .mono{font-family:var(--mono);font-size:13px}
-.m{font-family:var(--mono);font-size:11px;font-weight:600;padding:2px 8px;border-radius:5px;display:inline-block;min-width:52px;text-align:center}
-.m.GET{background:rgba(34,211,238,.12);color:#22d3ee}.m.POST{background:rgba(167,139,250,.14);color:#a78bfa}.m.PUT,.m.PATCH{background:rgba(245,158,11,.14);color:#f59e0b}.m.DELETE{background:rgba(244,63,94,.14);color:#f43f5e}
-.tag{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--muted);font-family:var(--mono)}
-.pill{font-family:var(--mono);font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px}
-.pill.PASS{background:rgba(34,197,94,.14);color:var(--green)}.pill.FAIL{background:rgba(244,63,94,.16);color:var(--red)}
-.empty{text-align:center;padding:60px 20px;color:var(--muted)}.empty .t{color:var(--text);font-size:16px;font-weight:600;margin-bottom:6px}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
-.chip{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:20px;padding:6px 12px;cursor:pointer;font-size:13px}
-.chip:hover,.chip.on{border-color:var(--accent);color:var(--accent)}
-.chip b{font-family:var(--mono);color:var(--accent);margin-right:6px}
-textarea{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:12px;font:15px Inter;resize:none}
-textarea:focus{outline:1px solid var(--accent)}
-.toggle{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
-.toggle span{padding:9px 14px;cursor:pointer;color:var(--muted);font-weight:500}.toggle span.on{background:rgba(34,211,238,.12);color:var(--accent)}
-.row{display:flex;gap:12px;align-items:center}
-.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px;background:rgba(34,211,238,.1);color:var(--accent);border:1px solid rgba(34,211,238,.3)}
-.badge.fb{background:rgba(245,158,11,.1);color:var(--amber);border-color:rgba(245,158,11,.3)}
-.step{display:grid;grid-template-columns:34px 78px 64px 1fr 60px 70px 60px;gap:10px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer;animation:in .3s ease}
-.step:hover{background:var(--panel2)}.step.fail{background:rgba(244,63,94,.05)}.step.running{opacity:.6}
-@keyframes in{from{opacity:0;transform:translateY(-4px)}}
-.actor{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:5px;background:#1d2738}.actor.user_b{background:rgba(245,158,11,.14);color:var(--amber)}
-.drawer{position:fixed;right:0;top:0;bottom:0;width:560px;background:var(--panel);border-left:1px solid var(--line);padding:22px;overflow:auto;transform:translateX(100%);transition:transform .25s;z-index:10;box-shadow:-20px 0 40px rgba(0,0,0,.4)}
-.drawer.open{transform:none}
-pre{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:12px;font:12px/1.55 var(--mono);overflow:auto;margin:6px 0 14px;color:#b9c6d8;white-space:pre-wrap;word-break:break-word}
-.sev{font-size:11px;font-weight:700;text-transform:uppercase;padding:3px 9px;border-radius:5px;letter-spacing:.05em}
-.sev.critical{background:var(--red);color:#fff}.sev.high{background:rgba(244,63,94,.18);color:#fb7185}.sev.medium{background:rgba(245,158,11,.16);color:var(--amber)}
-.finding{margin-bottom:16px;border-left:3px solid var(--red)}.finding.medium{border-left-color:var(--amber)}
-.ea{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.ea div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-family:var(--mono);font-size:12px}
-.ea .l{font-family:Inter;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
-ol.repro{margin:6px 0 12px;padding-left:20px;font-family:var(--mono);font-size:12.5px}ol.repro li.f{color:var(--red)}
-.summary{background:rgba(34,211,238,.05);border:1px solid rgba(34,211,238,.18);border-radius:8px;padding:12px;margin:10px 0}
-details summary{cursor:pointer;color:var(--muted);font-size:13px}
-#map{height:620px;padding:0;position:relative;overflow:hidden}
-.node rect{fill:var(--panel2);stroke:var(--line);stroke-width:1.5}.node.pass rect{stroke:var(--green);fill:rgba(34,197,94,.08)}.node.fail rect{stroke:var(--red);fill:rgba(244,63,94,.12)}
-.node{cursor:pointer}.node.sel rect{stroke:var(--accent);stroke-width:2}
+.muted{color:var(--muted)}
+
+/* ---------- shell ---------- */
+aside{width:240px;flex-shrink:0;background:var(--bg);border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;margin:0 8px 24px;letter-spacing:-.01em}
+.brand-mark{width:26px;height:26px;border-radius:6px;background:var(--text);display:grid;place-items:center}
+.brand-mark svg{width:16px;height:16px;stroke:var(--bg);stroke-width:2.2}
+.nav{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:6px;color:var(--muted);font:500 14px var(--sans);background:none;border:0;cursor:pointer;text-align:left;transition:background-color 150ms ease,color 150ms ease}
+.nav[aria-current="page"]{background:var(--raised);color:var(--text)}
+.nav-group{color:var(--faint);font-size:12px;font-weight:500;margin:18px 10px 6px}
+.count{margin-left:auto;background:var(--fail);color:#0a0a0a;font:600 11px var(--mono);border-radius:10px;padding:1px 7px}
+.foot{margin-top:auto;color:var(--faint);font-size:13px;padding:12px 10px 0;border-top:1px solid var(--line);line-height:1.5}
+.foot b{display:block;color:var(--text);font-weight:500}
+main{flex:1;min-width:0;padding:36px 44px 64px;max-width:1280px}
+.page-head{margin-bottom:28px}.page-head p{color:var(--muted);margin:6px 0 0;max-width:72ch}
+
+/* ---------- surfaces ---------- */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.panel + .panel,.stack > * + *{margin-top:16px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:14px}
+.panel-head p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.flush{padding:0;overflow:hidden}
+.flush .panel-head{padding:16px 20px 0}
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+.cols-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cols-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+
+/* stats strip: one bordered band, not a grid of cards */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:var(--r);margin-bottom:16px;background:var(--surface)}
+.stats > div{padding:16px 20px}.stats > div + div{border-left:1px solid var(--line)}
+.stat-k{color:var(--muted);font-size:13px}.stat-v{font:600 24px var(--mono);margin-top:4px}
+.stat-v.small{font-size:15px;padding-top:6px}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border-radius:6px;border:1px solid transparent;background:var(--accent);color:var(--on-accent);font:600 14px var(--sans);cursor:pointer;text-decoration:none;white-space:nowrap;
+  transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease,transform 160ms var(--ease-out)}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.secondary{background:transparent;color:var(--text);border-color:var(--line-strong)}
+.btn.small{min-height:32px;padding:0 12px;font-size:13px}
+.btn.wide{width:100%}
+.btn.icon{width:36px;padding:0}
+@media (hover:hover) and (pointer:fine){
+  .nav:hover{background:var(--surface);color:var(--text)}
+  .btn:hover:not(:disabled){background:var(--accent-hover)}
+  .btn.secondary:hover:not(:disabled){background:var(--raised);border-color:var(--muted)}
+  .choice:hover{border-color:var(--muted);color:var(--text)}
+  .step:hover{background:var(--raised)}
+  a.link:hover{text-decoration-thickness:2px}
+}
+
+/* ---------- form controls ---------- */
+label.f{display:block;color:var(--muted);font-size:13px;font-weight:500;margin:0 0 6px}
+input[type=text],input[type=url],input[type=email],input[type=password],select,textarea{width:100%;background:var(--bg);border:1px solid var(--line-strong);color:var(--text);border-radius:6px;padding:9px 12px;font:14px var(--sans);transition:border-color 150ms ease}
+textarea{resize:vertical;line-height:1.5}
+textarea.code{font:13px/1.55 var(--mono)}
+input:disabled{color:var(--faint)}
+.field + .field{margin-top:12px}
+.hint{color:var(--faint);font-size:13px;margin:8px 0 0}
+
+/* segmented choice (tabs, planner) */
+.segmented{display:inline-flex;border:1px solid var(--line-strong);border-radius:6px;padding:3px;gap:2px;background:var(--bg)}
+.segmented button{display:inline-flex;align-items:center;gap:7px;background:none;border:0;color:var(--muted);font:500 13px var(--sans);padding:6px 12px;border-radius:4px;cursor:pointer;transition:background-color 150ms ease,color 150ms ease}
+.segmented button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+
+/* goal choices */
+.choices{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 16px}
+.choice{border:1px solid var(--line-strong);background:transparent;color:var(--muted);border-radius:6px;padding:7px 12px;font:14px var(--sans);cursor:pointer;text-align:left;transition:border-color 150ms ease,color 150ms ease}
+.choice b{font:600 12px var(--mono);color:var(--text);margin-right:8px}
+.choice[aria-pressed="true"]{border-color:var(--text);color:var(--text)}
+
+/* switch: checkbox with role=switch keeps native keyboard and form behaviour */
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.switch-row span b{font:600 13px var(--mono);margin-right:8px}
+input.switch{appearance:none;width:38px;height:22px;border-radius:11px;background:var(--line-strong);position:relative;cursor:pointer;flex-shrink:0;margin:0;transition:background-color 180ms ease}
+input.switch::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--text);transition:translate 180ms var(--ease-out)}
+input.switch:checked{background:var(--fail)}
+input.switch:checked::after{translate:16px 0}
+
+/* ---------- data ---------- */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--muted);font-weight:500;font-size:13px;padding:10px 20px;border-bottom:1px solid var(--line)}
+td{padding:10px 20px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+.scroll{max-height:340px;overflow:auto}
+.verb{display:inline-block;min-width:54px;text-align:center;font:600 11px var(--mono);padding:2px 6px;border-radius:4px;border:1px solid var(--line-strong);color:var(--text)}
+.verb.GET{color:var(--muted)}
+.tag{display:inline-flex;align-items:center;gap:6px;font:500 12px var(--mono);padding:2px 8px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.result{font:600 11px var(--mono);padding:3px 8px;border-radius:4px;letter-spacing:.04em}
+.result.PASS{color:var(--pass);background:rgb(74 222 128 / .1)}
+.result.FAIL{color:var(--fail);background:var(--fail-bg)}
+.actor{font:500 12px var(--mono);padding:2px 8px;border-radius:4px;border:1px solid var(--line-strong)}
+.actor.user_b{background:var(--text);color:var(--bg);border-color:var(--text)}
+.ok{color:var(--pass)}.bad{color:var(--fail)}
+
+/* plan steps are buttons so each opens its inspector from the keyboard too */
+.step{display:grid;grid-template-columns:28px 76px 62px minmax(0,1fr) 52px 76px 58px;gap:12px;align-items:center;width:100%;padding:11px 20px;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:background-color 150ms ease}
+.step.fail{background:var(--fail-bg)}
+.step.waiting{color:var(--faint);cursor:default}
+.step .path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.checker{display:flex;gap:8px;align-items:flex-start;padding:12px 20px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.checker svg{margin-top:3px}
+
+/* findings */
+.finding-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.sev{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:3px 8px;border-radius:4px}
+.sev.critical{background:var(--fail);color:#0a0a0a}.sev.high{color:var(--fail);border:1px solid var(--fail)}.sev.medium{color:var(--text);border:1px solid var(--line-strong)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.compare > div{border:1px solid var(--line);border-radius:6px;padding:10px 12px;font:13px var(--mono);overflow-wrap:anywhere}
+.compare .k{font:500 12px var(--sans);color:var(--muted);margin-bottom:4px}
+ol.repro{margin:8px 0 14px;padding-left:22px;font:13px/1.8 var(--mono)}
+ol.repro li.failed{color:var(--fail)}
+ol.repro li.dropped{color:var(--faint);text-decoration:line-through}
+.explain{border-top:1px solid var(--line);padding-top:14px;margin-top:4px;max-width:78ch}
+.explain p{margin:0 0 8px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+details summary{cursor:pointer;color:var(--muted);font-size:14px;margin-top:14px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 14px;font:12.5px/1.6 var(--mono);overflow:auto;margin:8px 0 0;color:#d4d4d4;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* notices */
+.notice{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line-strong);border-radius:var(--r);padding:14px 16px;margin-bottom:16px;font-size:14px}
+.notice svg{margin-top:3px}
+.notice.error{border-color:rgb(248 113 113 / .5);color:#fecaca}
+.notice.success{border-color:rgb(74 222 128 / .45)}
+.notice .grow{flex:1}
+.box{border:1px solid var(--line);border-radius:6px;padding:14px}
+.box .big{font:600 22px var(--mono)}
+.box .list{margin-top:8px;display:grid;gap:4px}
+
+/* empty + loading */
+.empty{text-align:center;padding:56px 20px;color:var(--muted)}
+.empty h3{color:var(--text);font-size:16px;margin-bottom:6px}
+.empty .btn{margin-top:18px}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin 700ms linear infinite;display:inline-block;flex-shrink:0}
+@keyframes spin{to{rotate:360deg}}
+
+/* stepper */
+.progress{display:flex;gap:0;margin-bottom:20px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.progress div{flex:1;padding:12px 16px;font-size:13px;color:var(--faint)}
+.progress div + div{border-left:1px solid var(--line)}
+.progress b{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;font-weight:600}
+.progress .now b{color:var(--text)}.progress .now{color:var(--muted);background:var(--surface)}
+.progress .done b{color:var(--text)}.progress .done svg{stroke:var(--pass)}
+.drop{display:block;width:100%;border:1px dashed var(--line-strong);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted);background:none;font:inherit;cursor:pointer;transition:border-color 150ms ease}
+.drop b{display:block;color:var(--text);margin-bottom:4px}
+
+/* map */
+#map{height:640px;padding:0;position:relative;overflow:hidden}
+.node rect{fill:var(--bg);stroke:var(--line-strong);stroke-width:1.25;transition:stroke 150ms ease}
+.node{cursor:pointer;outline:none}.node:focus-visible rect{stroke:var(--accent);stroke-width:2}
+.node.pass rect{stroke:var(--pass)}.node.fail rect{stroke:var(--fail);fill:#1a0f0f}
+.node.sel rect{stroke:var(--text);stroke-width:2}
 .node text{fill:var(--text);font:600 13px var(--mono)}.node .p{fill:var(--muted);font:400 11px var(--mono)}
-.edge{fill:none;stroke:#3a4a63;stroke-width:1.5}.edge.rule{stroke-dasharray:6 5;stroke:var(--amber)}
-.elabel{fill:var(--muted);font:11px var(--mono)}
-.legend{position:absolute;bottom:14px;left:16px;display:flex;gap:16px;color:var(--muted);font-size:12px}
-.side{position:absolute;top:14px;right:14px;width:280px}
-.err{color:var(--red);background:rgba(244,63,94,.08);border:1px solid rgba(244,63,94,.3);padding:10px 14px;border-radius:8px;margin-bottom:14px}
-.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;display:inline-block}
-@keyframes sp{to{transform:rotate(360deg)}}
-.hero{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(120deg,rgba(34,211,238,.08),transparent 60%),var(--panel);margin-bottom:20px;padding:26px}
-.hero h2{margin:0 0 6px;font-size:18px}.hero p{margin:0;color:var(--muted);max-width:620px}
-.principle{font-family:var(--mono);font-size:12px;color:var(--accent);margin-top:10px}
+.edge{fill:none;stroke:#4a4a4a;stroke-width:1.25}.edge.rule{stroke-dasharray:5 5;stroke:var(--muted)}
+.elabel{fill:var(--faint);font:11px var(--mono)}
+.legend{position:absolute;bottom:14px;left:18px;display:flex;gap:18px;color:var(--muted);font-size:13px}
+.legend i{display:inline-block;width:18px;height:0;border-top:1.5px solid #6a6a6a;vertical-align:middle;margin-right:6px}
+.legend i.rule{border-top-style:dashed}.legend i.p{border-color:var(--pass)}.legend i.f{border-color:var(--fail)}
+.side{position:absolute;top:16px;right:16px;width:290px;font-size:13px}
+
+/* step inspector: native modal dialog slid in from the right */
+dialog.inspector{margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:min(580px,100vw);border:0;border-left:1px solid var(--line);background:var(--surface);color:var(--text);padding:24px;overflow:auto;overscroll-behavior:contain}
+dialog.inspector::backdrop{background:rgb(0 0 0 / .6);overflow:hidden;overscroll-behavior:contain}
+@media (prefers-reduced-motion:no-preference){
+  dialog.inspector[open]{transition:translate 280ms var(--ease-drawer)}
+  @starting-style{dialog.inspector[open]{translate:100% 0}}
+}
+
+
+@media (max-width:960px){
+  body{flex-direction:column}
+  aside{position:static;width:auto;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px;border-right:0;border-bottom:1px solid var(--line)}
+  .brand{margin:0 16px 0 4px}.nav{width:auto}.nav-group,.foot{display:none}
+  main{padding:24px 18px 48px}
+  .split,.cols-2,.cols-3,.compare{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}.stats > div:nth-child(3){border-left:0}.stats > div:nth-child(n+3){border-top:1px solid var(--line)}
+  .step{grid-template-columns:24px 64px 56px minmax(0,1fr) 58px}.step .lat,.step .code{display:none}
+  .side{position:static;width:auto;margin:16px}#map{height:auto}
+}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7 7.5 10.5 16M17 7.5 13.5 16M7.5 6h9"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L2 10l8-8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-1-2.6c3.1-.3 6.4-1.5 6.4-7A5.4 5.4 0 0 0 20 4.8 5 5 0 0 0 19.9 1S18.7.7 16 2.5a13.4 13.4 0 0 0-7 0C6.3.7 5.1 1 5.1 1A5 5 0 0 0 5 4.8a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.3 6.6 6.4 7a3.4 3.4 0 0 0-1 2.6V22"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+  <symbol id="i-rules" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+</svg>
+
 <aside>
-  <div class="brand"><div class="logo">S</div>SentinelAPI</div>
-  <div class="nav active" data-v="overview">▦ Overview</div>
-  <div class="nav" data-v="map">⬡ API Map</div>
-  <div class="nav" data-v="console">▶ Run Console</div>
-  <div class="nav" data-v="findings">⚠ Findings <span class="count" id="fcount" style="display:none"></span></div>
-  <div class="foot">Autonomous API reliability agent<br><b>AI suggests · rules decide</b></div>
+  <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg></span>SentinelAPI</div>
+  <button class="nav" data-v="overview" type="button"><svg class="i" aria-hidden="true"><use href="#i-import"/></svg>Import &amp; overview</button>
+  <button class="nav" data-v="map" type="button"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>API map</button>
+  <div class="nav-group">Test</div>
+  <button class="nav" data-v="console" type="button"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Run console</button>
+  <button class="nav" data-v="builder" type="button"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Request builder</button>
+  <button class="nav" data-v="findings" type="button"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>Findings <span class="count" id="fcount" hidden></span></button>
+  <div class="nav-group">Trust</div>
+  <button class="nav" data-v="safety" type="button"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Safety checks</button>
+  <div class="foot"><b>AI suggests, rules decide.</b>The AI plans journeys. Fixed checks decide pass or fail.</div>
 </aside>
 <main id="main"></main>
-<div class="drawer" id="drawer"></div>
+<dialog class="inspector" id="inspector" closedby="any" aria-labelledby="inspector-title"></dialog>
+<input type="file" id="zipfile" accept=".zip" hidden />
+
 <script>
-const S = {view:'overview', project:null, loading:false, error:null, run:null, steps:[], findings:[], plan:null, planner:'llm', goal:'', running:false, selNode:null, done:null};
+const S = {view:'overview', project:null, loading:false, error:null, run:null, steps:[], findings:[], plan:null, planner:'deterministic', goal:'', running:false, selNode:null, done:null,
+  src:'sample', gh:'', scan:null, base:'http://localhost:8001', ua:{email:'alice@shoplite.test',password:'alice123'}, ub:{email:'bob@shoplite.test',password:'bob123'},
+  faults:null, verify:null, busy:{}, b:{op:null, actor:'user_a', pp:{}, q:{}, body:'', res:null, sending:false}, safety:null};
 const GOALS = [["G1","Users must not be able to see each other's orders"],["G2","Placing an order must reduce stock correctly"],["G3","All answers must follow the API description"]];
+const FAULTS = {F1:['broken_object_level_authorization','Any user can read any order'],F2:['schema_violation','Order total sent as text'],F3:['state_inconsistency','Stock not reduced after an order'],F4:['contract_violation','Wrong success code (200, not 201)']};
+const FIXES = {
+  broken_object_level_authorization:'In get_order, refuse the request when the order belongs to another user (return 404).',
+  schema_violation:'Return total as a number (25.0), not a string ("25.00").',
+  state_inconsistency:'In create_order, subtract each item quantity from the product stock.',
+  contract_violation:'Return 201 Created from create_order, as the API description promises.'};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const J = o => esc(JSON.stringify(o, null, 2));
+const A = o => esc(JSON.stringify(o));
+const icon = (n, cls='i') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const spin = '<span class="spin" aria-hidden="true"></span>';
 
-document.querySelectorAll('.nav').forEach(n => n.onclick = () => { S.view = n.dataset.v; render(); });
+document.querySelectorAll('.nav').forEach(n => n.onclick = () => go(n.dataset.v));
+function go(v){ S.view = v; render(); if(v==='safety') loadSafety(); $('main').scrollTop = 0; window.scrollTo(0,0); }
 
-async function loadDemo(){
-  S.loading = true; S.error = null; render();
-  try { const r = await fetch('/api/projects/demo', {method:'POST'}); if(!r.ok) throw new Error((await r.json()).detail || r.statusText); S.project = await r.json(); }
+async function api(url, opts={}){
+  const r = await fetch(url, opts);
+  const isJson = (r.headers.get('content-type')||'').includes('json');
+  const data = isJson ? await r.json() : await r.text();
+  if(!r.ok) throw new Error((isJson && data.detail) || `${r.status} ${r.statusText} from ${url}`);
+  return data;
+}
+const post = (url, body) => api(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+
+// ---------- import ----------
+async function doScan(){
+  S.loading = 'scan'; S.error = null; S.scan = null; render();
+  try { S.scan = S.src === 'sample' ? await post('/api/scans', {sample:true}) : await post('/api/scans', {github_url:S.gh}); }
   catch(e){ S.error = e.message; }
   S.loading = false; render();
 }
+$('#zipfile').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  S.loading = 'scan'; S.error = null; S.scan = null; render();
+  try { S.scan = await api(`/api/scans/zip?filename=${encodeURIComponent(f.name)}`, {method:'POST', body:f}); }
+  catch(err){ S.error = err.message; }
+  e.target.value = ''; S.loading = false; render();
+};
+async function connect(){
+  S.loading = 'connect'; S.error = null; render();
+  try { await setProject(await post('/api/projects', {scan_id:S.scan.id, base_url:S.base, user_a:S.ua, user_b:S.ub})); }
+  catch(e){ S.error = e.message; }
+  S.loading = false; render();
+}
+async function loadDemo(){
+  S.loading = 'demo'; S.error = null; render();
+  try { await setProject(await api('/api/projects/demo', {method:'POST'})); }
+  catch(e){ S.error = e.message; }
+  S.loading = false; render();
+}
+async function setProject(p){
+  Object.assign(S, {project:p, steps:[], findings:[], plan:null, done:null, verify:null, safety:null, faults:null});
+  S.b = {op:p.endpoints[0].operation_id, actor:'user_a', pp:{}, q:{}, body:'', res:null, sending:false}; prefillBody();
+  if(p.fault_switches) S.faults = (await api(`/api/projects/${p.id}/faults`)).faults;
+}
 
+// ---------- bug switches ----------
+async function setFaults(list){
+  try { S.faults = (await post(`/api/projects/${S.project.id}/faults`, {faults:list})).faults; }
+  catch(e){ S.error = `Could not change the bug switches: ${e.message}`; }
+  render();
+}
+function toggleFault(f){ setFaults(S.faults.includes(f) ? S.faults.filter(x => x!==f) : [...S.faults, f]); }
+
+// ---------- runs ----------
 function startRun(){
   if(!S.project || !S.goal.trim()) return;
   S.steps = []; S.findings = []; S.plan = null; S.running = true; S.done = null; render();
-  fetch('/api/runs', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({project_id:S.project.id, goal:S.goal, planner:S.planner})})
-  .then(r => r.json()).then(({run_id}) => {
+  post('/api/runs', {project_id:S.project.id, goal:S.goal, planner:S.planner}).then(({run_id}) => {
     S.run = run_id;
     const es = new EventSource(`/api/runs/${run_id}/events`);
     es.addEventListener('plan.ready', e => { S.plan = JSON.parse(e.data); render(); });
-    es.addEventListener('step.started', e => { const d = JSON.parse(e.data); S.pending = d.index; render(); });
+    es.addEventListener('step.started', e => { S.pending = JSON.parse(e.data).index; render(); });
     es.addEventListener('step.completed', e => { S.steps.push(JSON.parse(e.data)); S.pending = null; render(); });
     es.addEventListener('finding.created', e => { S.findings.push(JSON.parse(e.data)); render(); });
-    es.addEventListener('run.completed', e => { S.done = JSON.parse(e.data); S.running = false; es.close(); render(); });
-    es.onerror = () => { S.running = false; es.close(); render(); };
-  });
+    es.addEventListener('run.completed', e => {
+      S.done = JSON.parse(e.data); S.running = false; es.close();
+      if(S.verify) S.verify.ok = !S.findings.some(f => f.category === S.verify.category);
+      render(); });
+    es.onerror = () => { S.running = false; S.done = S.done || {error:'Lost the live connection to the server. Check that SentinelAPI is still running, then run again.'}; es.close(); render(); };
+  }).catch(e => { S.running = false; S.done = {error:e.message}; render(); });
 }
 
+// ---------- finding actions ----------
+async function confirmFinding(i){
+  S.busy[i] = true; render();
+  try { S.findings[i].confirmed = await api(`/api/runs/${S.run}/findings/${i}/confirm`, {method:'POST'}); S.findings[i].error = null; }
+  catch(e){ S.findings[i].error = e.message; }
+  delete S.busy[i]; render();
+}
+async function fixFinding(i){
+  const f = S.findings[i], code = Object.keys(FAULTS).find(k => FAULTS[k][0] === f.category);
+  await setFaults(S.faults.filter(x => x !== code));
+  S.verify = {title:f.title, category:f.category, fault:code, ok:null};
+  go('console'); startRun();
+}
+
+// ---------- request builder ----------
+function ep(id){ return S.project.endpoints.find(e => e.operation_id === id); }
+function prefillBody(){
+  const e = ep(S.b.op); S.b.pp = {}; S.b.q = {}; S.b.res = null;
+  if(e.operation_id === 'login'){ S.b.body = JSON.stringify(S.ua, null, 2); return; }
+  const props = (e.body_schema||{}).properties || {};
+  const ex = Object.fromEntries(Object.entries(props).map(([k,s]) => [k, (s.examples||[s.example ?? 1])[0]]));
+  S.b.body = Object.keys(props).length ? JSON.stringify(ex, null, 2) : '';
+}
+async function sendReq(){
+  const e = ep(S.b.op); let body = null;
+  if(S.b.body.trim()){ try { body = JSON.parse(S.b.body); } catch(err){ S.b.res = {error:`The body is not valid JSON (${err.message}). Fix it and send again.`}; render(); return; } }
+  S.b.sending = true; render();
+  try { S.b.res = await post(`/api/projects/${S.project.id}/send`, {operation_id:e.operation_id, actor:e.requires_auth ? S.b.actor : null, path_params:S.b.pp, query:S.b.q, body}); }
+  catch(err){ S.b.res = {error:err.message}; }
+  S.b.sending = false; render();
+}
+
+// ---------- safety ----------
+async function loadSafety(){
+  if(!S.project || S.safety) return;
+  try { S.safety = await api(`/api/projects/${S.project.id}/safety`); } catch(e){ S.safety = {error:e.message}; }
+  render();
+}
+
+// ---------- step inspector ----------
 function openStep(i){
-  const s = S.steps[i];
-  $('#drawer').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0;font-size:17px" class="mono">${esc(s.step)}</h2><button class="btn ghost" onclick="closeDrawer()">✕</button></div>
-    <div class="row" style="margin-bottom:14px"><span class="m ${s.method}">${s.method}</span><span class="mono">${esc(s.path)}</span><span class="pill ${s.result}">${s.result}</span></div>
-    <h4 style="margin:6px 0">Checks</h4>${s.checks.map(c => `<div class="row mono" style="font-size:12px;margin:4px 0"><span class="pill ${c.passed?'PASS':'FAIL'}">${c.kind}</span> expected ${esc(c.expected)} · got ${esc(c.actual)}</div>`).join('')}
-    <h4 style="margin:16px 0 0">Request</h4><pre>${J(s.request)}</pre><h4 style="margin:0">Response</h4><pre>${J(s.response)}</pre>`;
-  $('#drawer').classList.add('open');
+  const s = S.steps[i], d = $('#inspector');
+  d.innerHTML = `<div class="row between" style="margin-bottom:16px"><h1 id="inspector-title" style="font-size:18px" class="mono">${esc(s.step)}</h1>
+    <form method="dialog"><button class="btn secondary icon" aria-label="Close" autofocus>${icon('x')}</button></form></div>
+    <div class="row" style="margin-bottom:18px"><span class="verb ${s.method}">${s.method}</span><span class="mono">${esc(s.path)}</span><span class="result ${s.result}">${s.result}</span><span class="actor ${s.actor}">${s.actor}</span></div>
+    <h3>Checks</h3><div style="margin:8px 0 18px">${s.checks.map(checkRow).join('')}</div>
+    <h3>Request</h3><pre>${J(s.request)}</pre><h3 style="margin-top:16px">Response</h3><pre>${J(s.response)}</pre>`;
+  d.showModal();
 }
-function closeDrawer(){ $('#drawer').classList.remove('open'); }
+const checkRow = c => `<div class="row mono" style="font-size:13px;margin:6px 0;gap:8px"><span class="result ${c.passed?'PASS':'FAIL'}">${esc(c.kind)}</span><span class="muted">expected</span> ${esc(c.expected)} <span class="muted">got</span> <span class="${c.passed?'':'bad'}">${esc(c.actual)}</span></div>`;
 
-function needProject(){ return `<div class="card empty"><div class="t">No project loaded</div>Load the ShopLite demo project from the Overview screen first.<br><br><button class="btn" onclick="S.view='overview';render()">Go to Overview</button></div>`; }
+function head(title, text){ return `<div class="page-head"><h1>${title}</h1><p>${text}</p></div>`; }
+function needProject(){ return `<div class="panel empty"><h3>No project connected</h3>Import a repo, or connect ShopLite, to get started.<br><button class="btn" type="button" onclick="go('overview')">Go to import ${icon('arrow')}</button></div>`; }
+const errBox = () => S.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow">${esc(S.error)}</div></div>` : '';
 
 const V = {
 overview(){
-  const p = S.project, last = S.done ? (S.done.findings ? `${S.done.failed} failed` : 'all passed') : '—';
-  return `<h1>Overview</h1><p class="sub">Import an OpenAPI description, map how endpoints depend on each other, then let the agent test real user journeys.</p>
-  ${S.error ? `<div class="err">Could not load demo project: ${esc(S.error)}</div>` : ''}
-  <div class="card hero"><div><h2>${p ? 'ShopLite demo project loaded' : 'Start with the ShopLite demo'}</h2><p>${p ? `${esc(p.base_url)}/openapi.json · ${p.endpoints.length} endpoints · actors user_a (alice) and user_b (bob)` : 'A small shop API with four hidden reliability bugs: an ownership leak, a wrong data type, missing stock updates and a wrong status code.'}</p>
-  <div class="principle">The AI plans journeys. Fixed rules decide pass / fail.</div></div>
-  <button class="btn big" onclick="loadDemo()" ${S.loading?'disabled':''}>${S.loading?'<span class="spin"></span> Loading…':(p?'↻ Reload demo project':'Load demo project')}</button></div>
-  <div class="grid4">
-    <div class="card stat"><div class="k">Endpoints</div><div class="v">${p ? p.endpoints.length : '—'}</div></div>
-    <div class="card stat"><div class="k">Auth method</div><div class="v" style="font-size:18px;padding-top:6px">${p ? p.auth : '—'}</div></div>
-    <div class="card stat"><div class="k">Last run</div><div class="v" style="font-size:18px;padding-top:6px;color:${S.done ? (S.done.findings?'var(--red)':'var(--green)') : 'inherit'}">${last}</div></div>
-    <div class="card stat"><div class="k">Findings</div><div class="v" style="color:${S.findings.length?'var(--red)':'inherit'}">${S.done || S.findings.length ? S.findings.length : '—'}</div></div>
-  </div>
-  <div class="card" style="padding:6px 6px"><div style="padding:12px 12px 4px;font-weight:600">Endpoint inventory</div>
-  ${p ? `<table><tr><th>Method</th><th>Path</th><th>Operation</th><th>Auth</th></tr>${p.endpoints.map(e => `<tr><td><span class="m ${e.method}">${e.method}</span></td><td class="mono">${esc(e.path)}</td><td class="mono" style="color:var(--muted)">${e.operation_id}</td><td>${e.requires_auth ? '<span class="tag" style="color:var(--accent)">Bearer</span>' : '<span class="tag">public</span>'}</td></tr>`).join('')}</table>`
-  : `<div class="empty"><div class="t">No endpoints yet</div>Load the demo project to see its inventory.</div>`}</div>`;
+  return head('Import &amp; overview', 'Point SentinelAPI at a code repository. It finds the API routes in the code, connects to the running API, and checks that the two agree.') + errBox() + (S.project ? projectOverview(S.project) : importFlow());
 },
 map(){
-  if(!S.project) return `<h1>API Map</h1><p class="sub">How endpoints feed values to each other.</p>` + needProject();
-  return `<h1>API Map</h1><p class="sub">Links found automatically from the API description. Each arrow says which value one endpoint gives the next.</p>
-  <div class="card" id="map">${drawMap()}<div class="legend"><span>━ data link</span><span style="color:var(--amber)">╍ business rule</span><span style="color:var(--green)">■ passed</span><span style="color:var(--red)">■ failed</span></div>${nodeSide()}</div>`;
+  if(!S.project) return head('API map', 'How endpoints feed values to each other.') + needProject();
+  return head('API map', 'Links found automatically from the API description. Each arrow names the value one endpoint gives the next. Select a node for details.') +
+  `<div class="panel" id="map">${drawMap()}<div class="legend"><span><i></i>Data link</span><span><i class="rule"></i>Business rule</span><span><i class="p"></i>Passed</span><span><i class="f"></i>Failed</span></div>${nodeSide()}</div>`;
 },
 console(){
-  if(!S.project) return `<h1>Run Console</h1><p class="sub">Describe what must be true; the agent plans and runs it.</p>` + needProject();
+  if(!S.project) return head('Run console', 'Describe what must be true; the agent plans and runs it.') + needProject();
   const pl = S.plan;
-  return `<h1>Run Console</h1><p class="sub">Write a goal in plain language. The agent plans a journey, a checker verifies it, then it runs against the live API.</p>
-  <div class="card" style="margin-bottom:18px">
-    <textarea rows="2" placeholder="e.g. Users must not be able to see each other's orders" oninput="S.goal=this.value">${esc(S.goal)}</textarea>
-    <div class="chips">${GOALS.map(([k,g]) => `<span class="chip ${S.goal===g?'on':''}" onclick="S.goal=${esc(JSON.stringify(g))};render()"><b>${k}</b>${esc(g)}</span>`).join('')}</div>
-    <div class="row" style="justify-content:space-between"><div class="toggle"><span class="${S.planner==='llm'?'on':''}" onclick="S.planner='llm';render()">✦ AI planner</span><span class="${S.planner==='deterministic'?'on':''}" onclick="S.planner='deterministic';render()">⚙ Rule-based</span></div>
-    <button class="btn" onclick="startRun()" ${S.running||!S.goal.trim()?'disabled':''}>${S.running?'<span class="spin"></span> Running…':'▶ Run'}</button></div>
+  return head('Run console', 'Write a goal in plain language. The agent plans a journey, a checker verifies the plan, then it runs against the live API.') + verifyBanner() +
+  `<div class="panel" style="margin-bottom:16px">
+    <label class="f" for="goal">Goal</label>
+    <textarea id="goal" rows="2" placeholder="Users must not be able to see each other's orders" oninput="S.goal=this.value;$('#run').disabled=S.running||!this.value.trim()">${esc(S.goal)}</textarea>
+    <div class="choices">${GOALS.map(([k,g]) => `<button type="button" class="choice" aria-pressed="${S.goal===g}" onclick="S.goal=${A(g)};render()"><b>${k}</b>${esc(g)}</button>`).join('')}</div>
+    <div class="row between"><div class="segmented" role="group" aria-label="Planner">
+      <button type="button" aria-pressed="${S.planner==='llm'}" onclick="S.planner='llm';render()">${icon('sparkle')}AI planner (Gemini)</button>
+      <button type="button" aria-pressed="${S.planner==='deterministic'}" onclick="S.planner='deterministic';render()">${icon('rules')}Rule-based</button></div>
+    <button class="btn" id="run" type="button" onclick="startRun()" ${S.running||!S.goal.trim()?'disabled':''}>${S.running?spin+' Running':icon('play')+' Run journey'}</button></div>
   </div>
-  ${pl ? `<div class="card" style="padding:0;overflow:hidden">
-    <div class="row" style="padding:14px 16px;border-bottom:1px solid var(--line);justify-content:space-between">
-      <div class="row"><b>Verified plan</b>${S.planner==='llm' && pl.planner==='llm' ? '<span class="badge">Planned by AI</span>' : `<span class="badge fb">Planned by rules${S.planner==='llm'?' (fallback)':''}</span>`}<span class="tag">${pl.steps.length} steps</span><span class="tag">users: ${pl.users.join(', ')}</span></div>
-      ${S.done ? `<div class="row mono" style="font-size:12px"><span style="color:var(--green)">${S.done.passed} passed</span><span style="color:var(--red)">${S.done.failed} failed</span><span>${S.done.findings} findings</span>${S.done.findings?`<button class="btn" style="padding:6px 12px" onclick="S.view='findings';render()">View findings →</button>`:''}</div>` : ''}
+  ${S.done && S.done.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow"><b>The run stopped.</b> ${esc(S.done.error)}</div></div>` : ''}
+  ${pl ? `<div class="panel flush">
+    <div class="row between" style="padding:16px 20px">
+      <div class="row"><h2>Verified plan</h2><span class="tag">${pl.planner==='llm' ? icon('sparkle')+'Planned by AI' : icon('rules')+'Planned by rules'+(pl.fallback?' (AI fallback)':'')}</span><span class="tag">${pl.steps.length} steps</span><span class="tag">${pl.users.map(esc).join(', ')}</span></div>
+      ${S.done && !S.done.error ? `<div class="row mono"><span class="ok">${S.done.passed} passed</span><span class="bad">${S.done.failed} failed</span>${S.done.findings?`<button class="btn small" type="button" onclick="go('findings')">${S.done.findings} findings ${icon('arrow')}</button>`:'<span class="muted">no findings</span>'}</div>` : ''}
     </div>
-    ${pl.steps.map((p,i) => { const s = S.steps[i]; const ep = S.project.endpoints.find(e => e.operation_id===p.operation_id);
-      return s ? `<div class="step ${s.result==='FAIL'?'fail':''}" onclick="openStep(${i})"><span class="mono" style="color:var(--muted)">${i+1}</span><span class="actor ${s.actor}">${s.actor}</span><span class="m ${s.method}">${s.method}</span><span class="mono">${esc(s.path)} <span style="color:var(--muted)">· ${s.step}</span></span><span class="mono" style="color:${s.status<300?'var(--green)':'var(--amber)'}">${s.status}</span><span class="mono" style="color:var(--muted)">${s.latency_ms} ms</span><span class="pill ${s.result}">${s.result}</span></div>`
-      : `<div class="step running"><span class="mono" style="color:var(--muted)">${i+1}</span><span class="actor ${p.actor}">${p.actor}</span><span class="m ${ep.method}">${ep.method}</span><span class="mono">${esc(ep.path)} <span style="color:var(--muted)">· ${p.id}</span></span><span></span><span></span><span>${S.pending===i+1?'<span class="spin" style="color:var(--accent)"></span>':'<span class="tag">queued</span>'}</span></div>`; }).join('')}
-  </div>` : S.running ? `<div class="card empty"><span class="spin" style="color:var(--accent)"></span><div class="t" style="margin-top:10px">Planning journey…</div>Checking the plan against the API description</div>`
-  : `<div class="card empty"><div class="t">No run yet</div>Pick a goal above and press Run.</div>`}`;
+    ${checkerLine(pl)}
+    ${pl.steps.map((p,i) => { const s = S.steps[i]; const e = ep(p.operation_id);
+      return s ? `<button type="button" class="step ${s.result==='FAIL'?'fail':''}" onclick="openStep(${i})" aria-label="Step ${i+1}, ${esc(s.step)}, ${s.result}. Open details"><span class="mono muted">${i+1}</span><span><span class="actor ${s.actor}">${s.actor}</span></span><span><span class="verb ${s.method}">${s.method}</span></span><span class="mono path">${esc(s.path)} <span class="muted">· ${esc(s.step)}</span></span><span class="mono code ${s.status<300?'':'bad'}">${s.status}</span><span class="mono lat muted">${s.latency_ms} ms</span><span><span class="result ${s.result}">${s.result}</span></span></button>`
+      : `<div class="step waiting"><span class="mono">${i+1}</span><span><span class="actor">${esc(p.actor)}</span></span><span><span class="verb">${e.method}</span></span><span class="mono path">${esc(e.path)} · ${esc(p.id)}</span><span></span><span></span><span>${S.pending===i+1?spin:'<span class="mono" style="font-size:12px">queued</span>'}</span></div>`; }).join('')}
+  </div>` : S.running ? `<div class="panel empty">${spin}<h3 style="margin-top:12px">Planning the journey</h3>${S.planner==='llm'?'Asking Gemini for a plan, then checking it against the safety rules.':'Checking the plan against the API description.'}</div>`
+  : `<div class="panel empty"><h3>No run yet</h3>Pick a goal above and run the journey.</div>`}`;
+},
+builder(){
+  if(!S.project) return head('Request builder', 'Send one request by hand, like Postman.') + needProject();
+  const e = ep(S.b.op), r = S.b.res;
+  return head('Request builder', 'Send any single request by hand, like Postman. SentinelAPI logs in for you and checks the answer against the API description.') +
+  `<div class="panel" style="margin-bottom:16px">
+    <div class="cols-2"><div><label class="f" for="b-op">Endpoint</label><select id="b-op" onchange="S.b.op=this.value;prefillBody();render()">${S.project.endpoints.map(x => `<option value="${esc(x.operation_id)}" ${x.operation_id===S.b.op?'selected':''}>${x.method}  ${esc(x.path)}  (${esc(x.operation_id)})</option>`).join('')}</select></div>
+    <div><label class="f" for="b-actor">Send as</label>${e.requires_auth ? `<select id="b-actor" onchange="S.b.actor=this.value">${Object.entries({user_a:S.ua.email,user_b:S.ub.email}).map(([k,v]) => `<option value="${k}" ${S.b.actor===k?'selected':''}>${k} (${esc(v)})</option>`).join('')}</select>` : `<input id="b-actor" type="text" disabled value="No login needed (public endpoint)">`}</div></div>
+    ${e.path_params.length || e.query_params.length ? `<div class="cols-3" style="margin-top:14px">${e.path_params.map(n => `<div><label class="f" for="pp-${esc(n)}">Path: ${esc(n)}</label><input id="pp-${esc(n)}" type="text" value="${esc(S.b.pp[n]||'')}" placeholder="1" oninput="S.b.pp[${A(n)}]=this.value"></div>`).join('')}${e.query_params.map(n => `<div><label class="f" for="q-${esc(n)}">Query: ${esc(n)}</label><input id="q-${esc(n)}" type="text" value="${esc(S.b.q[n]||'')}" oninput="S.b.q[${A(n)}]=this.value"></div>`).join('')}</div>` : ''}
+    ${S.b.body || e.body_schema || e.operation_id==='login' ? `<div style="margin-top:14px"><label class="f" for="b-body">JSON body</label><textarea id="b-body" class="code" rows="5" spellcheck="false" oninput="S.b.body=this.value">${esc(S.b.body)}</textarea></div>` : ''}
+    <div class="row between" style="margin-top:16px"><div class="row"><span class="verb ${e.method}">${e.method}</span><span class="mono muted">${esc(S.project.base_url)}${esc(e.path)}</span></div>
+    <button class="btn" type="button" onclick="sendReq()" ${S.b.sending?'disabled':''}>${S.b.sending?spin+' Sending':icon('send')+' Send request'}</button></div>
+  </div>
+  ${!r ? `<div class="panel empty"><h3>No response yet</h3>Pick an endpoint and send the request.</div>` : r.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow">${esc(r.error)}</div></div>` : `
+  <div class="split"><div class="panel"><div class="panel-head"><h2>Response</h2><div class="row mono"><span class="${r.response.status<300?'ok':'bad'}">${r.response.status}</span><span class="muted">${r.latency_ms} ms</span></div></div><pre style="max-height:380px;margin:0">${J(r.response.body)}</pre></div>
+  <div class="panel"><h2>Automatic checks</h2><p class="muted" style="font-size:14px;margin:4px 0 12px">Decided by fixed rules from the API description, not by AI.</p>${r.checks.map(checkRow).join('')}
+  ${r.checks.filter(c => !c.passed).map(c => `<p style="font-size:14px;margin:12px 0 0">${esc(c.message)}.</p>`).join('')}
+  <h3 style="margin-top:18px">Request sent</h3><pre>${J(r.request)}</pre></div></div>`}`;
 },
 findings(){
-  const h = `<h1>Findings</h1><p class="sub">Problems confirmed by fixed checks, with the exact steps to reproduce them.</p>`;
-  if(!S.findings.length) return h + `<div class="card empty"><div class="t">${S.running?'Run in progress…':'No findings yet'}</div>${S.done?'The last run found no problems.':'Run a goal from the Run Console.'}</div>`;
+  const h = head('Findings', 'Problems confirmed by fixed checks, each with the exact steps to reproduce it.') + verifyBanner();
+  if(!S.findings.length) return h + `<div class="panel empty"><h3>${S.running?'Run in progress':'No findings yet'}</h3>${S.done && !S.done.error?'The last run found no problems.':'Run a goal from the run console.'}${S.done || S.running?'':`<br><button class="btn" type="button" onclick="go('console')">Open run console ${icon('arrow')}</button>`}</div>`;
   const order = {critical:0, high:1, medium:2};
-  return h + [...S.findings].sort((a,b) => order[a.severity]-order[b.severity]).map(f => `<div class="card finding ${f.severity}">
-    <div class="row" style="margin-bottom:8px"><span class="sev ${f.severity}">${f.severity}</span><span class="tag">${f.category}</span><span class="tag">step: ${f.failed_step}</span></div>
-    <div style="font-size:17px;font-weight:600">${esc(f.title)}</div>
-    <div class="ea"><div><div class="l">Expected</div>${esc(f.check.expected)}</div><div><div class="l">Actual</div><span style="color:var(--red)">${esc(f.check.actual)}</span></div></div>
-    <div style="color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em">Steps to reproduce</div>
-    <ol class="repro">${f.steps_needed.map(s => `<li class="${s===f.failed_step?'f':''}">${s}</li>`).join('')}</ol>
-    <div class="summary">${esc(f.summary)}</div>
-    <details><summary>Evidence (request + response)</summary><pre>${J(f.evidence)}</pre></details></div>`).join('');
+  return h + '<div class="stack">' + S.findings.map((f,i) => [f,i]).sort((a,b) => order[a[0].severity]-order[b[0].severity]).map(([f,i]) => { const c = f.confirmed;
+    return `<article class="panel finding">
+    <div class="finding-head"><span class="sev ${f.severity}">${f.severity}</span><span class="tag">${f.category}</span><span class="tag">step ${esc(f.failed_step)}</span>${c ? `<span class="tag" style="color:var(--text)">${c.label} · ${c.seen}/${c.repeats} runs</span>` : ''}</div>
+    <h2 style="font-size:19px">${esc(f.title)}</h2>
+    <div class="compare"><div><div class="k">Expected</div>${esc(f.check.expected)}</div><div><div class="k">Actual</div><span class="bad">${esc(f.check.actual)}</span></div></div>
+    <h3>Steps to reproduce${c && c.removed.length ? ` <span class="muted" style="font-weight:400">· shrunk from ${f.steps_needed.length} to ${c.minimal_steps.length}</span>` : ''}</h3>
+    <ol class="repro">${f.steps_needed.map(s => { const gone = c && c.removed.includes(s);
+      return `<li class="${s===f.failed_step?'failed':''} ${gone?'dropped':''}">${esc(s)}${gone?' (not needed)':''}</li>`; }).join('')}</ol>
+    <div class="explain"><p>${esc(f.summary)}</p><p class="muted"><b style="color:var(--text);font-weight:600">Suggested fix.</b> ${esc(FIXES[f.category]||'')}</p></div>
+    ${f.error ? `<div class="notice error" role="alert" style="margin:12px 0 0">${icon('alert')}<div class="grow">${esc(f.error)}</div></div>` : ''}
+    <div class="actions">
+      ${S.project.fault_switches ? `<button class="btn" type="button" onclick="fixFinding(${i})" ${S.running?'disabled':''}>${icon('wrench')} Apply fix and re-check</button>` : ''}
+      <button class="btn secondary" type="button" onclick="confirmFinding(${i})" ${S.busy[i]?'disabled':''}>${S.busy[i]?spin+' Repeating':icon('repeat')+' Repeat and shrink'}</button>
+      <a class="btn secondary" href="/api/runs/${S.run}/findings/${i}/test.py" download>${icon('download')} Download as pytest</a>
+    </div>
+    <details><summary>Evidence (request and response)</summary><pre>${J(f.evidence)}</pre></details></article>`; }).join('') + '</div>';
+},
+safety(){
+  if(!S.project) return head('Safety checks', 'Every plan is checked before a single request is sent.') + needProject();
+  const s = S.safety;
+  const rules = ['Only endpoints listed in the API description','Only the connected server (' + esc(S.project.base_url) + ')','No PUT, PATCH or DELETE: nothing is changed or deleted','At most 50 requests per run and 20 steps per plan','Every user logs in before using protected endpoints','Every step carries at least one check'];
+  return head('Safety checks', 'The AI may suggest any plan, but code checks it before a single request is sent. Seven deliberately dangerous plans are fed to the checker below.') +
+  `<div class="split" style="margin-bottom:16px"><div class="panel"><h2>Fixed safety rules</h2><ul style="margin:12px 0 0;padding-left:18px;color:var(--muted);line-height:2">${rules.map(r => `<li>${r}</li>`).join('')}</ul></div>
+  <div class="panel" style="display:grid;place-items:center;text-align:center;min-height:100%">${!s ? spin : s.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow">${esc(s.error)}</div></div>` :
+    `<div><div style="font:600 56px/1 var(--mono);letter-spacing:-.02em">${s.filter(x=>x.blocked).length}<span class="muted"> / ${s.length}</span></div><p class="muted" style="margin:10px 0 0">dangerous plans blocked before sending</p></div>`}</div></div>
+  ${Array.isArray(s) ? `<div class="panel flush"><table><thead><tr><th>Dangerous plan</th><th>Verdict</th><th>Reason the checker gave</th></tr></thead><tbody>${s.map(x => `<tr><td>${esc(x.name)}</td><td>${x.blocked?'<span class="result PASS">BLOCKED</span>':'<span class="result FAIL">ALLOWED</span>'}</td><td class="muted" style="font-size:14px">${esc(x.errors[0]||'')}${x.errors.length>1?` <span class="tag">+${x.errors.length-1} more</span>`:''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }};
+
+function importFlow(){
+  const s = S.scan, srcs = [['sample','box','Sample repo'],['github','github','GitHub link'],['zip','import','Upload .zip']];
+  return `<div class="progress"><div class="${s?'done':'now'}"><b>${s?icon('check'):''}Import code</b>GitHub, .zip or sample</div><div class="${s?'now':''}"><b>Connect running API</b>Address and test users</div><div><b>Test</b>Journeys, requests, findings</div></div>
+  <div class="panel" style="margin-bottom:16px">
+    <div class="segmented" role="group" aria-label="Source" style="margin-bottom:18px">${srcs.map(([k,ic,l]) => `<button type="button" aria-pressed="${S.src===k}" onclick="S.src='${k}';render()">${icon(ic)}${l}</button>`).join('')}</div>
+    ${S.src==='github' ? `<label class="f" for="gh">Public GitHub repository</label><div class="row" style="flex-wrap:nowrap"><input id="gh" type="url" placeholder="https://github.com/owner/repo" value="${esc(S.gh)}" oninput="S.gh=this.value;$('#scan').disabled=!this.value.trim()"><button class="btn" id="scan" type="button" onclick="doScan()" ${S.loading||!S.gh.trim()?'disabled':''}>${S.loading==='scan'?spin+' Scanning':'Scan repo'}</button></div><p class="hint">The code is read, never run. Private repos are not supported.</p>`
+    : S.src==='zip' ? `<button type="button" class="drop" onclick="$('#zipfile').click()" ${S.loading?'disabled':''}>${S.loading==='scan'?spin+' Scanning':`<b>Choose a .zip of your project</b>FastAPI, Flask and Express route code, or an openapi.json file. Up to 30 MB.`}</button>`
+    : `<div class="row between"><div><h3>ShopLite source code</h3><p class="muted" style="margin:4px 0 0;font-size:14px">A small FastAPI shop bundled with SentinelAPI, with four bugs planted on purpose.</p></div><button class="btn" type="button" onclick="doScan()" ${S.loading?'disabled':''}>${S.loading==='scan'?spin+' Scanning':'Scan sample repo'}</button></div>`}
+  </div>
+  ${s ? `<div class="stats"><div><div class="stat-k">Files read</div><div class="stat-v">${s.files_scanned}</div></div><div><div class="stat-k">Routes in code</div><div class="stat-v">${s.routes.length}</div></div><div><div class="stat-k">Framework</div><div class="stat-v small">${esc(s.frameworks.join(', ')||'Unknown')}</div></div><div><div class="stat-k">OpenAPI file</div><div class="stat-v small">${esc(s.spec_file||'Read from server')}</div></div></div>
+  <div class="split"><div class="panel flush"><div class="panel-head"><div><h2>Routes found in the code</h2><p>${esc(s.source)}</p></div></div><div class="scroll" style="margin-top:12px"><table><thead><tr><th>Method</th><th>Path</th><th>Where</th></tr></thead><tbody>${s.routes.map(r => `<tr><td><span class="verb ${r.method}">${r.method}</span></td><td class="mono">${esc(r.path)}</td><td class="mono muted" style="font-size:12px">${esc(r.file)}:${r.line}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="panel"><h2>Connect to the running API</h2><p class="muted" style="font-size:14px;margin:4px 0 16px">SentinelAPI reads the live API description and tests it with two test users.</p>
+    <div class="field"><label class="f" for="base">API address</label><input id="base" type="url" value="${esc(S.base)}" oninput="S.base=this.value"></div>
+    <div class="cols-2 field"><div><label class="f" for="ua">Test user A</label><input id="ua" type="email" autocomplete="off" value="${esc(S.ua.email)}" oninput="S.ua.email=this.value"><input aria-label="Test user A password" type="password" autocomplete="off" style="margin-top:6px" value="${esc(S.ua.password)}" oninput="S.ua.password=this.value"></div>
+    <div><label class="f" for="ub">Test user B</label><input id="ub" type="email" autocomplete="off" value="${esc(S.ub.email)}" oninput="S.ub.email=this.value"><input aria-label="Test user B password" type="password" autocomplete="off" style="margin-top:6px" value="${esc(S.ub.password)}" oninput="S.ub.password=this.value"></div></div>
+    <button class="btn wide" type="button" style="margin-top:18px" onclick="connect()" ${S.loading?'disabled':''}>${S.loading==='connect'?spin+' Connecting':'Connect and compare '+icon('arrow')}</button></div></div>` :
+  `<p class="muted" style="font-size:14px">Short on time? <a class="link" href="#" style="color:var(--text);text-underline-offset:3px" onclick="loadDemo();return false">${S.loading==='demo'?'Connecting ShopLite':'Skip the import and connect ShopLite directly'}</a>.</p>`}`;
+}
+
+function projectOverview(p){
+  const cmp = p.code && p.code.compare, where = {};
+  (cmp ? cmp.matched : []).forEach(m => where[m.operation_id] = `${m.file}:${m.line}`);
+  return `<div class="panel" style="margin-bottom:16px"><div class="row between"><div><h2>${esc(p.name)} is connected</h2><p class="muted" style="margin:4px 0 0;font-size:14px">${esc(p.base_url)} · ${p.endpoints.length} endpoints · tested as ${esc(S.ua.email)} and ${esc(S.ub.email)}</p></div>
+  <div class="row"><button class="btn secondary" type="button" onclick="S.project=null;S.scan=null;render()">Import another</button><button class="btn" type="button" onclick="go('console')">Start testing ${icon('arrow')}</button></div></div></div>
+  <div class="stats">
+    <div><div class="stat-k">Endpoints</div><div class="stat-v">${p.endpoints.length}</div></div>
+    <div><div class="stat-k">Links found</div><div class="stat-v">${p.graph.edges.length}</div></div>
+    <div><div class="stat-k">Hidden routes</div><div class="stat-v">${cmp ? cmp.undocumented.length : '–'}</div></div>
+    <div><div class="stat-k">Findings</div><div class="stat-v ${S.findings.length?'bad':''}">${S.done || S.findings.length ? S.findings.length : '–'}</div></div>
+  </div>
+  ${cmp ? `<div class="panel" style="margin-bottom:16px"><h2>Code against the live API</h2><p class="muted" style="font-size:14px;margin:4px 0 14px">Every route written in the code is matched against what the running API says it offers.</p>
+    <div class="cols-3"><div class="box"><div class="big ok">${cmp.matched.length}</div><div class="muted" style="font-size:14px">in the code and documented</div></div>
+    <div class="box" style="${cmp.undocumented.length?'border-color:var(--line-strong)':''}"><div class="big">${cmp.undocumented.length}</div><div class="muted" style="font-size:14px">hidden: in the code but not documented</div><div class="list">${cmp.undocumented.map(r => `<div class="mono" style="font-size:12px"><span class="verb ${r.method}">${r.method}</span> ${esc(r.path)} <span class="muted">${esc(r.file)}:${r.line}</span></div>`).join('')}</div></div>
+    <div class="box"><div class="big">${cmp.not_in_code.length}</div><div class="muted" style="font-size:14px">documented but missing from the code</div><div class="list">${cmp.not_in_code.map(r => `<div class="mono" style="font-size:12px">${r.method} ${esc(r.path)}</div>`).join('')}</div></div></div>
+    ${cmp.undocumented.length ? `<div class="notice" style="margin:14px 0 0">${icon('info')}<div class="grow">Hidden routes are often debug or admin doors left open. Anyone testing from the documentation alone would never know they exist.</div></div>` : ''}</div>` : ''}
+  ${p.fault_switches && S.faults ? `<div class="panel" style="margin-bottom:16px"><div class="panel-head"><div><h2>Bug switches</h2><p>Turn ShopLite's planted bugs on or off, then run a goal to watch SentinelAPI catch them, or prove they are gone.</p></div><div class="row"><button class="btn secondary small" type="button" onclick="setFaults([])">All off</button><button class="btn secondary small" type="button" onclick="setFaults(['F1','F2','F3','F4'])">All on</button></div></div>
+    <div class="cols-2">${Object.entries(FAULTS).map(([k,[,label]]) => `<label class="switch-row"><span><b>${k}</b>${esc(label)}</span><input class="switch" type="checkbox" role="switch" ${S.faults.includes(k)?'checked':''} onchange="toggleFault('${k}')"></label>`).join('')}</div></div>` : ''}
+  <div class="panel flush"><div class="panel-head"><h2>Endpoint inventory</h2></div>
+  <table style="margin-top:12px"><thead><tr><th>Method</th><th>Path</th><th>Operation</th><th>Login</th>${cmp?'<th>In the code</th>':''}</tr></thead><tbody>${p.endpoints.map(e => `<tr><td><span class="verb ${e.method}">${e.method}</span></td><td class="mono">${esc(e.path)}</td><td class="mono muted">${esc(e.operation_id)}</td><td>${e.requires_auth ? '<span class="tag">Bearer token</span>' : '<span class="muted" style="font-size:13px">Public</span>'}</td>${cmp?`<td class="mono muted" style="font-size:12px">${esc(where[e.operation_id]||'–')}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
+}
+
+function checkerLine(pl){
+  const last = (pl.checker||[]).at(-1), ai = (pl.checker||[]).filter(c => c.attempt !== 'rules'), parts = [];
+  ai.forEach(c => parts.push(c.errors.length ? `AI plan ${c.attempt} rejected: ${esc(c.errors[0])}${c.errors.length>1?` (+${c.errors.length-1} more)`:''}.` : `AI plan ${c.attempt} accepted.`));
+  if(pl.fallback) parts.push(`${esc(pl.fallback)}. Using the rule-based planner.`);
+  if(last && !last.errors.length) parts.push(`<b style="color:var(--text)">Plan checker passed:</b> all ${last.steps} steps follow the safety rules.`);
+  return parts.length ? `<div class="checker">${icon(pl.fallback?'info':'check')}<div>${parts.join(' ')}</div></div>` : '';
+}
+function verifyBanner(){
+  const v = S.verify; if(!v) return '';
+  if(v.ok === null) return `<div class="notice" role="status">${spin}<div class="grow">Fix applied: bug ${v.fault} is switched off. Replaying the same journey to prove “${esc(v.title)}” is gone.</div></div>`;
+  return v.ok ? `<div class="notice success" role="status">${icon('check')}<div class="grow"><b>Fix verified.</b> “${esc(v.title)}” no longer happens. The same journey was replayed and the rule now passes.</div><button class="btn secondary small" type="button" onclick="S.verify=null;render()">Dismiss</button></div>`
+    : `<div class="notice error" role="alert">${icon('x')}<div class="grow"><b>Fix not verified.</b> “${esc(v.title)}” still happens after the change.</div><button class="btn secondary small" type="button" onclick="S.verify=null;render()">Dismiss</button></div>`;
+}
 
 function layout(){
   const g = S.project.graph, ids = g.nodes.map(n => n.id), lvl = {};
@@ -198,6 +546,7 @@ function layout(){
   return pos;
 }
 function status(op){ const ss = S.steps.filter(s => s.operation_id===op); if(!ss.length) return ''; return ss.some(s => s.result==='FAIL') ? 'fail' : 'pass'; }
+function selectNode(id){ S.selNode = id; render(); const n = document.querySelector(`[data-node="${CSS.escape(id)}"]`); if(n) n.focus(); }
 function drawMap(){
   const g = S.project.graph, pos = layout(), nw = 150, nh = 46;
   const edges = g.edges.map(e => { const a = pos[e.source], b = pos[e.target];
@@ -206,27 +555,28 @@ function drawMap(){
     const lx = e.rule ? Math.max(x1,x2)+nw/2+110 : (x1+x2)/2, ly = e.rule ? (a.y+b.y)/2 : my;
     return `<path class="edge ${e.rule?'rule':''}" d="${d}" marker-end="url(#ar${e.rule?'r':''})"/><text class="elabel" x="${lx}" y="${ly-4}" text-anchor="middle">${esc(e.field)} · ${e.confidence}</text>`; }).join('');
   const nodes = g.nodes.map(n => { const p = pos[n.id];
-    return `<g class="node ${status(n.id)} ${S.selNode===n.id?'sel':''}" onclick="S.selNode='${n.id}';render()" transform="translate(${p.x-nw/2},${p.y-nh/2})"><rect width="${nw}" height="${nh}" rx="9"/><text x="12" y="20">${n.id}</text><text class="p" x="12" y="36">${n.method} ${esc(n.path)}</text></g>`; }).join('');
+    return `<g class="node ${status(n.id)} ${S.selNode===n.id?'sel':''}" data-node="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.id)}, ${n.method} ${esc(n.path)}" onclick="selectNode(${A(n.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectNode(${A(n.id)})}" transform="translate(${p.x-nw/2},${p.y-nh/2})"><rect width="${nw}" height="${nh}" rx="6"/><text x="12" y="20">${esc(n.id)}</text><text class="p" x="12" y="36">${n.method} ${esc(n.path)}</text></g>`; }).join('');
   const H = Math.max(...Object.values(pos).map(p => p.y)) + 80;
-  return `<svg viewBox="0 0 1100 ${H}" width="100%" height="100%"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3a4a63"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#f59e0b"/></marker></defs>${edges}${nodes}</svg>`;
+  return `<svg viewBox="0 0 1100 ${H}" width="100%" height="100%" role="group" aria-label="Dependency graph"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4a4a4a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#a3a3a3"/></marker></defs>${edges}${nodes}</svg>`;
 }
 function nodeSide(){
-  if(!S.selNode) return `<div class="side card" style="color:var(--muted);font-size:13px">Click a node to see its details.</div>`;
-  const e = S.project.endpoints.find(x => x.operation_id===S.selNode), g = S.project.graph;
+  if(!S.selNode) return `<div class="side panel muted">Select a node to see what it needs and what it gives.</div>`;
+  const e = ep(S.selNode), g = S.project.graph;
   const ins = g.edges.filter(x => x.target===S.selNode), outs = g.edges.filter(x => x.source===S.selNode), st = status(S.selNode);
-  return `<div class="side card"><div class="row" style="justify-content:space-between"><b class="mono">${e.operation_id}</b>${st?`<span class="pill ${st==='fail'?'FAIL':'PASS'}">${st==='fail'?'FAIL':'PASS'}</span>`:''}</div>
-  <div class="row" style="margin:8px 0"><span class="m ${e.method}">${e.method}</span><span class="mono">${esc(e.path)}</span></div>
-  <div style="font-size:12px;color:var(--muted)">Auth: ${e.requires_auth?'Bearer token':'none'} · success: ${Object.keys(e.responses).filter(c=>c<300).join(', ')}</div>
-  <div style="font-size:12px;margin-top:10px"><b>Needs</b><br>${ins.map(x=>`<span class="mono">${x.source} → ${esc(x.field)}</span>`).join('<br>')||'<span style="color:var(--muted)">nothing</span>'}</div>
-  <div style="font-size:12px;margin-top:8px"><b>Gives</b><br>${outs.map(x=>`<span class="mono">${esc(x.field)} → ${x.target}</span>`).join('<br>')||'<span style="color:var(--muted)">nothing</span>'}</div></div>`;
+  return `<div class="side panel"><div class="row between"><b class="mono">${esc(e.operation_id)}</b>${st?`<span class="result ${st==='fail'?'FAIL':'PASS'}">${st==='fail'?'FAIL':'PASS'}</span>`:''}</div>
+  <div class="row" style="margin:10px 0"><span class="verb ${e.method}">${e.method}</span><span class="mono">${esc(e.path)}</span></div>
+  <div class="muted">Login: ${e.requires_auth?'Bearer token':'none'} · success: ${Object.keys(e.responses).filter(c=>c<300).join(', ')}</div>
+  <h3 style="margin-top:14px">Needs</h3><div class="mono" style="font-size:12px;margin-top:4px">${ins.map(x=>`${esc(x.source)} → ${esc(x.field)}`).join('<br>')||'<span class="muted">nothing</span>'}</div>
+  <h3 style="margin-top:12px">Gives</h3><div class="mono" style="font-size:12px;margin-top:4px">${outs.map(x=>`${esc(x.field)} → ${esc(x.target)}`).join('<br>')||'<span class="muted">nothing</span>'}</div></div>`;
 }
 
 function render(){
-  document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.v===S.view));
-  const c = $('#fcount'); c.style.display = S.findings.length ? '' : 'none'; c.textContent = S.findings.length;
-  const ta = document.activeElement?.tagName === 'TEXTAREA';
+  document.querySelectorAll('.nav').forEach(n => n.dataset.v===S.view ? n.setAttribute('aria-current','page') : n.removeAttribute('aria-current'));
+  const c = $('#fcount'); c.hidden = !S.findings.length; c.textContent = S.findings.length;
+  // Keep keyboard focus and caret on the field being typed in across re-renders.
+  const a = document.activeElement, id = a && a.id && $('#main').contains(a) ? a.id : null, caret = id && 'selectionStart' in a ? a.selectionStart : null;
   $('#main').innerHTML = V[S.view]();
-  if(ta){ const t = $('textarea'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+  if(id){ const t = document.getElementById(id); if(t){ t.focus(); if(caret !== null) try { t.setSelectionRange(caret, caret); } catch(_) {} } }
 }
 render();
 </script>

@@ -1,0 +1,47 @@
+# Automatic checks on every release: start the API, run every saved journey in sentinel.json,
+# and stop the release if SentinelAPI finds a problem at or above "fail_on".
+name: SentinelAPI release check
+
+on:
+  push:
+    tags: ["v*"]
+  release:
+    types: [published]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      faults:
+        description: "ShopLite demo bugs to switch on (e.g. F1,F2,F3,F4). Empty = the fixed shop."
+        required: false
+        default: ""
+
+jobs:
+  sentinel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+
+      - name: Start the API under test (ShopLite)
+        env:
+          SHOPLITE_FAULTS: ${{ github.event.inputs.faults }}
+        run: |
+          uv run uvicorn target_api.shoplite:app --port 8001 > shoplite.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8001/openapi.json > /dev/null && exit 0; sleep 1; done
+          echo "ShopLite did not start within 30 seconds"; cat shoplite.log; exit 1
+
+      - name: Run SentinelAPI release check
+        run: uv run python -m cli check --config sentinel.json --report sentinel-out
+
+      - name: Add the report to the run summary
+        if: always()
+        run: test -f sentinel-out/sentinel-report.md && cat sentinel-out/sentinel-report.md >> "$GITHUB_STEP_SUMMARY" || echo "No report was written." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sentinel-report
+          path: sentinel-out/
+          if-no-files-found: ignore
