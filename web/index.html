@@ -41,10 +41,14 @@ aside{width:240px;flex-shrink:0;background:var(--bg);border-right:1px solid var(
 .nav{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:6px;color:var(--muted);font:500 14px var(--sans);background:none;border:0;cursor:pointer;text-align:left;transition:background-color 150ms ease,color 150ms ease}
 .nav[aria-current="page"]{background:var(--raised);color:var(--text)}
 .nav-group{color:var(--faint);font-size:12px;font-weight:500;margin:18px 10px 6px}
+.nav.done::after{content:'\2713';margin-left:auto;color:var(--pass);font-weight:600}
+.journey .btn{min-height:40px}
 .count{margin-left:auto;background:var(--fail);color:#0a0a0a;font:600 11px var(--mono);border-radius:10px;padding:1px 7px}
 .foot{margin-top:auto;color:var(--faint);font-size:13px;padding:12px 10px 0;border-top:1px solid var(--line);line-height:1.5}
 .foot b{display:block;color:var(--text);font-weight:500}
-main{flex:1;min-width:0;padding:36px 44px 64px;max-width:1280px}
+.content{flex:1;min-width:0;display:flex;flex-direction:column;max-width:1280px}
+main{flex:1;min-width:0;padding:36px 44px 32px}
+.journey{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 44px;background:var(--bg);border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
 .page-head{margin-bottom:28px}.page-head p{color:var(--muted);margin:6px 0 0;max-width:72ch}
 
 /* ---------- surfaces ---------- */
@@ -206,7 +210,7 @@ dialog.inspector::backdrop{background:rgb(0 0 0 / .6);overflow:hidden;overscroll
   body{flex-direction:column}
   aside{position:static;width:auto;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px;border-right:0;border-bottom:1px solid var(--line)}
   .brand{margin:0 16px 0 4px}.nav{width:auto}.nav-group,.foot{display:none}
-  main{padding:24px 18px 48px}
+  main{padding:24px 18px 32px}.journey{padding:10px 18px}
   .split,.cols-2,.cols-3,.compare{grid-template-columns:1fr}
   .stats{grid-template-columns:1fr 1fr}.stats > div:nth-child(3){border-left:0}.stats > div:nth-child(n+3){border-top:1px solid var(--line)}
   .step{grid-template-columns:24px 64px 56px minmax(0,1fr) 58px}.step .lat,.step .code{display:none}
@@ -238,22 +242,22 @@ dialog.inspector::backdrop{background:rgb(0 0 0 / .6);overflow:hidden;overscroll
 
 <aside>
   <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg></span>SentinelAPI</div>
-  <button class="nav" data-v="overview" type="button"><svg class="i" aria-hidden="true"><use href="#i-import"/></svg>Import &amp; overview</button>
-  <button class="nav" data-v="map" type="button"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>API map</button>
-  <div class="nav-group">Test</div>
-  <button class="nav" data-v="console" type="button"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Run console</button>
+  <div class="nav-group">Main journey</div>
+  <button class="nav" data-v="overview" type="button"><svg class="i" aria-hidden="true"><use href="#i-import"/></svg>1. Connect API</button>
+  <button class="nav" data-v="map" type="button"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>2. API map</button>
+  <button class="nav" data-v="console" type="button"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>3. Run test</button>
+  <button class="nav" data-v="findings" type="button"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>4. Findings <span class="count" id="fcount" hidden></span></button>
+  <div class="nav-group">Extra tools</div>
   <button class="nav" data-v="builder" type="button"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Request builder</button>
-  <button class="nav" data-v="findings" type="button"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>Findings <span class="count" id="fcount" hidden></span></button>
-  <div class="nav-group">Trust</div>
   <button class="nav" data-v="safety" type="button"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Safety checks</button>
   <div class="foot"><b>AI suggests, rules decide.</b>The AI plans journeys. Fixed checks decide pass or fail.</div>
 </aside>
-<main id="main"></main>
+<div class="content"><main id="main"></main><nav class="journey" id="journey" aria-label="Next step"></nav></div>
 <dialog class="inspector" id="inspector" closedby="any" aria-labelledby="inspector-title"></dialog>
 <input type="file" id="zipfile" accept=".zip" hidden />
 
 <script>
-const S = {view:'overview', project:null, loading:false, error:null, run:null, steps:[], findings:[], plan:null, planner:'deterministic', goal:'', running:false, selNode:null, done:null,
+const S = {view:'overview', project:null, loading:false, error:null, run:null, steps:[], findings:[], plan:null, planner:'deterministic', goal:"Users must not be able to see each other's orders", running:false, selNode:null, done:null,
   src:'sample', gh:'', scan:null, base:'http://localhost:8001', ua:{email:'alice@shoplite.test',password:'alice123'}, ub:{email:'bob@shoplite.test',password:'bob123'},
   faults:null, verify:null, busy:{}, b:{op:null, actor:'user_a', pp:{}, q:{}, body:'', res:null, sending:false}, safety:null};
 const GOALS = [["G1","Users must not be able to see each other's orders"],["G2","Placing an order must reduce stock correctly"],["G3","All answers must follow the API description"]];
@@ -262,7 +266,8 @@ const FIXES = {
   broken_object_level_authorization:'In get_order, refuse the request when the order belongs to another user (return 404).',
   schema_violation:'Return total as a number (25.0), not a string ("25.00").',
   state_inconsistency:'In create_order, subtract each item quantity from the product stock.',
-  contract_violation:'Return 201 Created from create_order, as the API description promises.'};
+  contract_violation:'Return 201 Created from create_order, as the API description promises.',
+  slow_response:'Find the slow part of this endpoint (database query or outside call) and speed it up.'};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const J = o => esc(JSON.stringify(o, null, 2));
@@ -271,7 +276,26 @@ const icon = (n, cls='i') => `<svg class="${cls}" aria-hidden="true"><use href="
 const spin = '<span class="spin" aria-hidden="true"></span>';
 
 document.querySelectorAll('.nav').forEach(n => n.onclick = () => go(n.dataset.v));
-function go(v){ S.view = v; render(); if(v==='safety') loadSafety(); $('main').scrollTop = 0; window.scrollTo(0,0); }
+// The page address follows the screen, so the browser's Back button works.
+function go(v){ if(location.hash !== '#'+v) location.hash = v; else show(v); }
+function show(v){ S.view = v; render(); if(v==='safety') loadSafety(); window.scrollTo(0,0); }
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1) || 'overview'; if(V[v]) show(v); });
+
+// One clear "what next" bar under every screen.
+function journeyBar(){
+  const btn = (label, action, secondary) => `<button type="button" class="btn small ${secondary?'secondary':''}" onclick="${action}">${label}</button>`;
+  const to = (v, label, secondary) => btn(label + ' ' + icon('arrow'), `go('${v}')`, secondary);
+  let text, buttons;
+  if(!S.project){ text = 'Start here: connect an API to test.'; buttons = btn(S.loading==='demo' ? 'Connecting' : 'Try the demo shop', 'startDemo()'); }
+  else if(S.running){ text = 'Test is running.'; buttons = S.view==='console' ? '' : to('console', 'Watch it'); }
+  else if(S.findings.length && S.view!=='findings'){ text = `${S.findings.length} problem(s) found.`; buttons = to('findings', 'Review findings'); }
+  else if(S.findings.length){ text = 'Fix a problem and re-check it, or run another goal.'; buttons = to('console', 'Run another test'); }
+  else if(S.view==='overview'){ text = 'API connected. See how it fits together, or start testing.'; buttons = to('map', 'View API map', true) + to('console', 'Run a test'); }
+  else if(S.view==='console'){ text = S.done && !S.done.error ? 'No problems found. Pick another goal to continue.' : 'Pick a goal, then press Run journey.'; buttons = ''; }
+  else { text = 'Next: run a test.'; buttons = to('console', 'Run a test'); }
+  return `<span>${text}</span><div class="row">${buttons}</div>`;
+}
+async function startDemo(){ await loadDemo(); go('overview'); }
 
 async function api(url, opts={}){
   const r = await fetch(url, opts);
@@ -393,12 +417,12 @@ function openStep(i){
 const checkRow = c => `<div class="row mono" style="font-size:13px;margin:6px 0;gap:8px"><span class="result ${c.passed?'PASS':'FAIL'}">${esc(c.kind)}</span><span class="muted">expected</span> ${esc(c.expected)} <span class="muted">got</span> <span class="${c.passed?'':'bad'}">${esc(c.actual)}</span></div>`;
 
 function head(title, text){ return `<div class="page-head"><h1>${title}</h1><p>${text}</p></div>`; }
-function needProject(){ return `<div class="panel empty"><h3>No project connected</h3>Import a repo, or connect ShopLite, to get started.<br><button class="btn" type="button" onclick="go('overview')">Go to import ${icon('arrow')}</button></div>`; }
+function needProject(){ return `<div class="panel empty"><h3>No project connected</h3>Try the bundled demo shop, or import your own project.<br><button class="btn" type="button" onclick="startDemo()">Try the demo shop ${icon('arrow')}</button> <button class="btn secondary" type="button" onclick="go('overview')">Import a project</button></div>`; }
 const errBox = () => S.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow">${esc(S.error)}</div></div>` : '';
 
 const V = {
 overview(){
-  return head('Import &amp; overview', 'Point SentinelAPI at a code repository. It finds the API routes in the code, connects to the running API, and checks that the two agree.') + errBox() + (S.project ? projectOverview(S.project) : importFlow());
+  return head('Connect API', 'Point SentinelAPI at a code repository. It finds the API routes in the code, connects to the running API, and checks that the two agree.') + errBox() + (S.project ? projectOverview(S.project) : importFlow());
 },
 map(){
   if(!S.project) return head('API map', 'How endpoints feed values to each other.') + needProject();
@@ -406,9 +430,9 @@ map(){
   `<div class="panel" id="map">${drawMap()}<div class="legend"><span><i></i>Data link</span><span><i class="rule"></i>Business rule</span><span><i class="p"></i>Passed</span><span><i class="f"></i>Failed</span></div>${nodeSide()}</div>`;
 },
 console(){
-  if(!S.project) return head('Run console', 'Describe what must be true; the agent plans and runs it.') + needProject();
+  if(!S.project) return head('Run test', 'Describe what must be true; the agent plans and runs it.') + needProject();
   const pl = S.plan;
-  return head('Run console', 'Write a goal in plain language. The agent plans a journey, a checker verifies the plan, then it runs against the live API.') + verifyBanner() +
+  return head('Run test', 'Write a goal in plain language. The agent plans a journey, a checker verifies the plan, then it runs against the live API.') + verifyBanner() +
   `<div class="panel" style="margin-bottom:16px">
     <label class="f" for="goal">Goal</label>
     <textarea id="goal" rows="2" placeholder="Users must not be able to see each other's orders" oninput="S.goal=this.value;$('#run').disabled=S.running||!this.value.trim()">${esc(S.goal)}</textarea>
@@ -451,7 +475,7 @@ builder(){
 },
 findings(){
   const h = head('Findings', 'Problems confirmed by fixed checks, each with the exact steps to reproduce it.') + verifyBanner();
-  if(!S.findings.length) return h + `<div class="panel empty"><h3>${S.running?'Run in progress':'No findings yet'}</h3>${S.done && !S.done.error?'The last run found no problems.':'Run a goal from the run console.'}${S.done || S.running?'':`<br><button class="btn" type="button" onclick="go('console')">Open run console ${icon('arrow')}</button>`}</div>`;
+  if(!S.findings.length) return h + `<div class="panel empty"><h3>${S.running?'Run in progress':'No findings yet'}</h3>${S.done && !S.done.error?'The last run found no problems.':'Run a goal from the Run test screen.'}${S.done || S.running?'':`<br><button class="btn" type="button" onclick="go('console')">Run a test ${icon('arrow')}</button>`}</div>`;
   const order = {critical:0, high:1, medium:2};
   return h + '<div class="stack">' + S.findings.map((f,i) => [f,i]).sort((a,b) => order[a[0].severity]-order[b[0].severity]).map(([f,i]) => { const c = f.confirmed;
     return `<article class="panel finding">
@@ -464,7 +488,7 @@ findings(){
     <div class="explain"><p>${esc(f.summary)}</p><p class="muted"><b style="color:var(--text);font-weight:600">Suggested fix.</b> ${esc(FIXES[f.category]||'')}</p></div>
     ${f.error ? `<div class="notice error" role="alert" style="margin:12px 0 0">${icon('alert')}<div class="grow">${esc(f.error)}</div></div>` : ''}
     <div class="actions">
-      ${S.project.fault_switches ? `<button class="btn" type="button" onclick="fixFinding(${i})" ${S.running?'disabled':''}>${icon('wrench')} Apply fix and re-check</button>` : ''}
+      ${S.project.fault_switches && Object.values(FAULTS).some(x => x[0]===f.category) ? `<button class="btn" type="button" onclick="fixFinding(${i})" ${S.running?'disabled':''}>${icon('wrench')} Apply fix and re-check</button>` : ''}
       <button class="btn secondary" type="button" onclick="confirmFinding(${i})" ${S.busy[i]?'disabled':''}>${S.busy[i]?spin+' Repeating':icon('repeat')+' Repeat and shrink'}</button>
       <a class="btn secondary" href="/api/runs/${S.run}/findings/${i}/test.py" download>${icon('download')} Download as pytest</a>
     </div>
@@ -488,7 +512,7 @@ function importFlow(){
     <div class="segmented" role="group" aria-label="Source" style="margin-bottom:18px">${srcs.map(([k,ic,l]) => `<button type="button" aria-pressed="${S.src===k}" onclick="S.src='${k}';render()">${icon(ic)}${l}</button>`).join('')}</div>
     ${S.src==='github' ? `<label class="f" for="gh">Public GitHub repository</label><div class="row" style="flex-wrap:nowrap"><input id="gh" type="url" placeholder="https://github.com/owner/repo" value="${esc(S.gh)}" oninput="S.gh=this.value;$('#scan').disabled=!this.value.trim()"><button class="btn" id="scan" type="button" onclick="doScan()" ${S.loading||!S.gh.trim()?'disabled':''}>${S.loading==='scan'?spin+' Scanning':'Scan repo'}</button></div><p class="hint">The code is read, never run. Private repos are not supported.</p>`
     : S.src==='zip' ? `<button type="button" class="drop" onclick="$('#zipfile').click()" ${S.loading?'disabled':''}>${S.loading==='scan'?spin+' Scanning':`<b>Choose a .zip of your project</b>FastAPI, Flask and Express route code, or an openapi.json file. Up to 30 MB.`}</button>`
-    : `<div class="row between"><div><h3>ShopLite source code</h3><p class="muted" style="margin:4px 0 0;font-size:14px">A small FastAPI shop bundled with SentinelAPI, with four bugs planted on purpose.</p></div><button class="btn" type="button" onclick="doScan()" ${S.loading?'disabled':''}>${S.loading==='scan'?spin+' Scanning':'Scan sample repo'}</button></div>`}
+    : `<div class="row between"><div><h3>ShopLite source code</h3><p class="muted" style="margin:4px 0 0;font-size:14px">A small FastAPI shop bundled with SentinelAPI, with four bugs planted on purpose.</p></div><button class="btn secondary" type="button" onclick="doScan()" ${S.loading?'disabled':''}>${S.loading==='scan'?spin+' Scanning':'Scan sample repo'}</button></div>`}
   </div>
   ${s ? `<div class="stats"><div><div class="stat-k">Files read</div><div class="stat-v">${s.files_scanned}</div></div><div><div class="stat-k">Routes in code</div><div class="stat-v">${s.routes.length}</div></div><div><div class="stat-k">Framework</div><div class="stat-v small">${esc(s.frameworks.join(', ')||'Unknown')}</div></div><div><div class="stat-k">OpenAPI file</div><div class="stat-v small">${esc(s.spec_file||'Read from server')}</div></div></div>
   <div class="split"><div class="panel flush"><div class="panel-head"><div><h2>Routes found in the code</h2><p>${esc(s.source)}</p></div></div><div class="scroll" style="margin-top:12px"><table><thead><tr><th>Method</th><th>Path</th><th>Where</th></tr></thead><tbody>${s.routes.map(r => `<tr><td><span class="verb ${r.method}">${r.method}</span></td><td class="mono">${esc(r.path)}</td><td class="mono muted" style="font-size:12px">${esc(r.file)}:${r.line}</td></tr>`).join('')}</tbody></table></div></div>
@@ -497,14 +521,14 @@ function importFlow(){
     <div class="cols-2 field"><div><label class="f" for="ua">Test user A</label><input id="ua" type="email" autocomplete="off" value="${esc(S.ua.email)}" oninput="S.ua.email=this.value"><input aria-label="Test user A password" type="password" autocomplete="off" style="margin-top:6px" value="${esc(S.ua.password)}" oninput="S.ua.password=this.value"></div>
     <div><label class="f" for="ub">Test user B</label><input id="ub" type="email" autocomplete="off" value="${esc(S.ub.email)}" oninput="S.ub.email=this.value"><input aria-label="Test user B password" type="password" autocomplete="off" style="margin-top:6px" value="${esc(S.ub.password)}" oninput="S.ub.password=this.value"></div></div>
     <button class="btn wide" type="button" style="margin-top:18px" onclick="connect()" ${S.loading?'disabled':''}>${S.loading==='connect'?spin+' Connecting':'Connect and compare '+icon('arrow')}</button></div></div>` :
-  `<p class="muted" style="font-size:14px">Short on time? <a class="link" href="#" style="color:var(--text);text-underline-offset:3px" onclick="loadDemo();return false">${S.loading==='demo'?'Connecting ShopLite':'Skip the import and connect ShopLite directly'}</a>.</p>`}`;
+  `<p class="muted" style="font-size:14px">New here? Use <b>Try the demo shop</b> below, or import your own code above.</p>`}`;
 }
 
 function projectOverview(p){
   const cmp = p.code && p.code.compare, where = {};
   (cmp ? cmp.matched : []).forEach(m => where[m.operation_id] = `${m.file}:${m.line}`);
   return `<div class="panel" style="margin-bottom:16px"><div class="row between"><div><h2>${esc(p.name)} is connected</h2><p class="muted" style="margin:4px 0 0;font-size:14px">${esc(p.base_url)} · ${p.endpoints.length} endpoints · tested as ${esc(S.ua.email)} and ${esc(S.ub.email)}</p></div>
-  <div class="row"><button class="btn secondary" type="button" onclick="S.project=null;S.scan=null;render()">Import another</button><button class="btn" type="button" onclick="go('console')">Start testing ${icon('arrow')}</button></div></div></div>
+  <div class="row"><button class="btn secondary" type="button" onclick="S.project=null;S.scan=null;render()">Import another</button></div></div></div>
   <div class="stats">
     <div><div class="stat-k">Endpoints</div><div class="stat-v">${p.endpoints.length}</div></div>
     <div><div class="stat-k">Links found</div><div class="stat-v">${p.graph.edges.length}</div></div>
@@ -572,13 +596,16 @@ function nodeSide(){
 
 function render(){
   document.querySelectorAll('.nav').forEach(n => n.dataset.v===S.view ? n.setAttribute('aria-current','page') : n.removeAttribute('aria-current'));
+  const done = {overview:!!S.project, console:!!S.done && !S.done.error};
+  document.querySelectorAll('.nav').forEach(n => n.classList.toggle('done', !!done[n.dataset.v]));
   const c = $('#fcount'); c.hidden = !S.findings.length; c.textContent = S.findings.length;
   // Keep keyboard focus and caret on the field being typed in across re-renders.
   const a = document.activeElement, id = a && a.id && $('#main').contains(a) ? a.id : null, caret = id && 'selectionStart' in a ? a.selectionStart : null;
   $('#main').innerHTML = V[S.view]();
+  $('#journey').innerHTML = journeyBar();
   if(id){ const t = document.getElementById(id); if(t){ t.focus(); if(caret !== null) try { t.setSelectionRange(caret, caret); } catch(_) {} } }
 }
-render();
+if(V[location.hash.slice(1)]) show(location.hash.slice(1)); else render();
 </script>
 </body>
 </html>

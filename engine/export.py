@@ -58,6 +58,8 @@ def pytest_for(finding: dict, step_ids: list[str], plan_steps: list[dict], run_s
     elif kind == "schema":
         code = next(c for c in ep["responses"] if 200 <= c < 300)
         lines.append(f"    jsonschema.validate(r.json(), {ep['responses'][code]!r})")
+    elif kind == "latency":
+        lines.append("    assert r.elapsed.total_seconds() < 0.3, 'response took 300 ms or longer'")
     elif kind == "value_delta":
         c = next(x for x in plan_by_id[finding["failed_step"]]["expect"] if x["kind"] == "value_delta")
         lines.append(f"    assert r.json()[{c['field']!r}] == saved[{c['var']!r}] + ({c['delta']}), "

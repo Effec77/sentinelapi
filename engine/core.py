@@ -173,6 +173,19 @@ def plan(goal: str, endpoints: list[dict]) -> dict:
 
 
 # ---------- execution ----------
+def sample_value(schema: dict) -> Any:
+    """Request data: an example, else the first allowed value, else something matching the format or type."""
+    if schema.get("examples"):
+        return schema["examples"][0]
+    if "example" in schema:
+        return schema["example"]
+    if schema.get("enum"):
+        return schema["enum"][0]
+    if schema.get("format") == "email":
+        return f"test-{time.time_ns()}@example.test"
+    return {"string": "test", "boolean": True, "array": [], "object": {}}.get(schema.get("type"), 1)
+
+
 def _get_path(obj: Any, path: str) -> Any:
     for key, idx in re.findall(r"([^.\[\]]+)|\[(\d+)\]", path):
         obj = obj[int(idx)] if idx else obj[key]
@@ -212,7 +225,8 @@ def validate(check: dict, ep: dict, status: int, body: Any, latency: float, acto
                     passed=ok, message="" if ok else f"{check['field']} should be {want} after the order, but is {got}")
     if kind == "latency":
         ok = latency < LATENCY_MS
-        return dict(kind=kind, expected=f"< {LATENCY_MS} ms", actual=f"{latency:.0f} ms", passed=ok, message="")
+        return dict(kind=kind, expected=f"< {LATENCY_MS} ms", actual=f"{latency:.0f} ms", passed=ok,
+                    message="" if ok else f"took {latency:.0f} ms; the limit is {LATENCY_MS} ms")
     return dict(kind=kind, expected="-", actual="-", passed=True, message="")
 
 
@@ -221,6 +235,7 @@ CATEGORY = {
     "schema": ("schema_violation", "high", "Response does not match the declared schema"),
     "value_delta": ("state_inconsistency", "high", "Placing an order does not reduce stock"),
     "status": ("contract_violation", "medium", "Wrong success status code"),
+    "latency": ("slow_response", "medium", "Response is too slow"),
 }
 
 
@@ -237,6 +252,9 @@ def summary(kind: str, step: dict, check: dict, n_steps: int) -> str:
     if kind == "value_delta":
         return (f"High: placing an order did not reduce product stock ({check['message']}). The shop can sell items "
                 f"it does not have. Repeat it with the {n_steps} steps listed above.")
+    if kind == "latency":
+        return (f"Medium: '{step['operation_id']}' {check['message']}. Users will notice the delay. "
+                f"Repeat it with the {n_steps} steps listed above.")
     return (f"Medium: '{step['operation_id']}' succeeded but {check['message']}. Clients that check for the "
             f"documented code may treat success as failure. Repeat it with the {n_steps} steps listed above.")
 
@@ -249,6 +267,7 @@ async def run_journey(journey: dict, endpoints: list[dict], base_url: str, actor
     sessions: dict[str, str] = {}
     vars: dict[str, Any] = {}
     findings, passed, failed, sent = [], 0, 0, 0
+    outcome = "completed"
     async with httpx.AsyncClient(base_url=base_url, follow_redirects=False, timeout=10, transport=transport) as client:
 
         async def resolve(expr: str):
@@ -265,6 +284,7 @@ async def run_journey(journey: dict, endpoints: list[dict], base_url: str, actor
         for i, step in enumerate(journey["steps"], 1):
             ep = by_id.get(step["operation_id"])
             if ep is None or ep["method"] in {"PUT", "PATCH", "DELETE"} or sent >= BUDGET:
+                outcome = "incomplete"
                 break  # safety rules: only known ops, no destructive verbs, request budget
             await emit("step.started", {"index": i, "step": step["id"]})
             path, query, body, headers = ep["path"], {}, {}, {}
@@ -272,7 +292,7 @@ async def run_journey(journey: dict, endpoints: list[dict], base_url: str, actor
                 body = dict(actors[step["actor"]])
             elif ep["body_schema"]:
                 for f, s in ep["body_schema"].get("properties", {}).items():
-                    body[f] = (s.get("examples") or [s.get("example", 1)])[0]
+                    body[f] = sample_value(s)
             for key, expr in step["bindings"].items():
                 where, name = key.split(".", 1)
                 val = await resolve(expr)
@@ -321,4 +341,4 @@ async def run_journey(journey: dict, endpoints: list[dict], base_url: str, actor
                     findings.append(f)
                     await emit("finding.created", f)
     return {"steps": passed + failed, "passed": passed, "failed": failed, "findings": len(findings),
-            "status": "completed", "finding_list": findings}
+            "status": outcome, "finding_list": findings}

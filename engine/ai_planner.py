@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -178,6 +179,8 @@ async def ai_plan(goal: str, endpoints: list[dict], actors: list[str]) -> tuple[
         errors = check_plan(suggested, endpoints, actors)
         log.append({"attempt": attempt, "steps": len(suggested.get("steps") or []), "errors": errors})
         if not errors:
-            return {"goal": goal, "actors": suggested.get("actors") or actors, "steps": suggested["steps"], "planner": "llm"}, log
+            return {"goal": goal, "actors": suggested.get("actors") or actors, "steps": suggested["steps"], "planner": "llm",
+                    "model": os.getenv("GEMINI_MODEL", "").strip() or "gemini-2.5-flash",
+                    "planned_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}, log
         previous = suggested
     raise PlannerError(f"the AI plan failed the checker twice ({len(errors)} problems)")
