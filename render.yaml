@@ -1,0 +1,21 @@
+# One service: ShopLite listens privately on 8001, SentinelAPI is the public site.
+services:
+  - type: web
+    name: sentinelapi
+    runtime: python
+    plan: free
+    buildCommand: pip install uv && uv sync --frozen
+    startCommand: >-
+      uv run uvicorn target_api.shoplite:app --host 127.0.0.1 --port 8001 &
+      exec uv run uvicorn server.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SHOPLITE_FAULTS
+        value: F1,F2,F3,F4
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: SITE_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

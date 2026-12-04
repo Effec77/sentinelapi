@@ -1,9 +1,11 @@
 """SentinelAPI backend: in-memory store, background runs, SSE event stream."""
 
 import asyncio
+import base64
 import json
 import logging
 import os
+import secrets
 import time
 import uuid
 from pathlib import Path
@@ -38,6 +40,21 @@ log = logging.getLogger("sentinelapi")
 WEB = ROOT / "web" / "index.html"
 app = FastAPI(title="SentinelAPI")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
+
+@app.middleware("http")
+async def password_gate(request: Request, call_next):
+    """A hosted copy sets SITE_PASSWORD; the browser then asks for it (any user name)."""
+    password = os.environ.get("SITE_PASSWORD")
+    if password:
+        scheme, _, value = request.headers.get("authorization", "").partition(" ")
+        try:
+            given = base64.b64decode(value).decode().partition(":")[2] if scheme.lower() == "basic" else ""
+        except ValueError:
+            given = ""
+        if not secrets.compare_digest(given.encode(), password.encode()):
+            return PlainTextResponse("Password required", 401, {"WWW-Authenticate": 'Basic realm="SentinelAPI"'})
+    return await call_next(request)
+
 
 PROJECTS: dict[str, dict] = {}
 RUNS: dict[str, dict] = {}
