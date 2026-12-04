@@ -34,7 +34,7 @@ def pytest_for(finding: dict, step_ids: list[str], plan_steps: list[dict], run_s
         "    tokens, saved = {}, {}",
     ]
     if reset_path:
-        lines.append(f"    client.post({reset_path!r}).raise_for_status()  # start from a clean demo state")
+        lines.append(f"    client.post({reset_path!r}).raise_for_status()  # reset state")
     for sid in step_ids:
         step, sent = plan_by_id[sid], sent_by_id[sid]
         req = sent["request"]

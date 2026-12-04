@@ -228,6 +228,9 @@ dialog.inspector::backdrop{background:rgb(0 0 0 / .6);overflow:hidden;overscroll
   .step{grid-template-columns:24px 64px 56px minmax(0,1fr) 58px}.step .lat,.step .code{display:none}
   .mapwrap{grid-template-columns:minmax(0,1fr)}.side{position:static}.mapbox svg{max-height:none}
 }
+.cmd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:14px 20px;border-top:1px solid var(--line)}
+.cmd p{grid-column:1/-1;margin:0;font-size:14px;color:var(--muted)}
+.cmd pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -238,6 +241,7 @@ dialog.inspector::backdrop{background:rgb(0 0 0 / .6);overflow:hidden;overscroll
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-5-6-5M12 19h8"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
@@ -262,7 +266,8 @@ dialog.inspector::backdrop{background:rgb(0 0 0 / .6);overflow:hidden;overscroll
   <div class="nav-group">Extra tools</div>
   <button class="nav" data-v="builder" type="button"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Request builder</button>
   <button class="nav" data-v="safety" type="button"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Safety checks</button>
-  <div class="foot"><b>AI suggests, rules decide.</b>The AI plans journeys. Fixed checks decide pass or fail.</div>
+  <button class="nav" data-v="cli" type="button"><svg class="i" aria-hidden="true"><use href="#i-terminal"/></svg>CLI</button>
+  <div class="foot"><b>AI suggests, rules decide.</b></div>
 </aside>
 <div class="content"><main id="main"></main><nav class="journey" id="journey" aria-label="Next step"></nav></div>
 <dialog class="inspector" id="inspector" closedby="any" aria-labelledby="inspector-title"></dialog>
@@ -306,11 +311,11 @@ function journeyBar(){
   const btn = (label, action, secondary) => `<button type="button" class="btn small ${secondary?'secondary':''}" onclick="${action}">${label}</button>`;
   const to = (v, label, secondary) => btn(label + ' ' + icon('arrow'), `go('${v}')`, secondary);
   let text, buttons;
-  if(!S.project){ text = 'Start here: connect an API to test.'; buttons = S.view==='overview' ? '' : to('overview', 'Connect API'); }
+  if(!S.project){ text = 'No API connected.'; buttons = S.view==='overview' ? '' : to('overview', 'Connect API'); }
   else if(S.running){ text = 'Test is running.'; buttons = S.view==='console' ? '' : to('console', 'Watch it'); }
   else if(S.findings.length && S.view!=='findings'){ text = `${S.findings.length} problem(s) found.`; buttons = to('findings', 'Review findings'); }
-  else if(S.findings.length){ text = 'Fix a problem in your code and re-check it, or run another goal.'; buttons = to('console', 'Run another test'); }
-  else if(S.view==='overview'){ text = 'API connected. See how it fits together, or start testing.'; buttons = to('map', 'View API map', true) + to('console', 'Run a test'); }
+  else if(S.findings.length){ text = ''; buttons = to('console', 'Run another test'); }
+  else if(S.view==='overview'){ text = 'API connected.'; buttons = to('map', 'View API map', true) + to('console', 'Run a test'); }
   else if(S.view==='console'){ text = S.done && !S.done.error ? (S.done.status==='incomplete' ? 'The run stopped early. Run it again.' : 'No problems found. Pick another goal to continue.') : 'Pick a goal, then press Run journey.'; buttons = ''; }
   else { text = 'Next: run a test.'; buttons = to('console', 'Run a test'); }
   return `<span>${text}</span><div class="row">${buttons}</div>`;
@@ -419,23 +424,23 @@ function openStep(i){
 }
 const checkRow = c => `<div class="row mono" style="font-size:13px;margin:6px 0;gap:8px"><span class="result ${c.passed?'PASS':'FAIL'}">${esc(c.kind)}</span><span class="muted">expected</span> ${esc(c.expected)} <span class="muted">got</span> <span class="${c.passed?'':'bad'}">${esc(c.actual)}</span></div>`;
 
-function head(title, text){ return `<div class="page-head"><h1>${title}</h1><p>${text}</p></div>`; }
-function needProject(){ return `<div class="panel empty"><h3>No project connected</h3>Import your code and connect your running API first.<br><button class="btn" type="button" onclick="go('overview')">Connect API ${icon('arrow')}</button></div>`; }
+function head(title, text){ return `<div class="page-head"><h1>${title}</h1>${text?`<p>${text}</p>`:''}</div>`; }
+function needProject(){ return `<div class="panel empty"><h3>No project connected</h3><button class="btn" type="button" onclick="go('overview')">Connect API ${icon('arrow')}</button></div>`; }
 const errBox = () => S.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow">${esc(S.error)}</div></div>` : '';
 
 const V = {
 overview(){
-  return head('Connect API', 'Point SentinelAPI at a code repository. It finds the API routes in the code, connects to the running API, and checks that the two agree.') + errBox() + (S.project ? projectOverview(S.project) : importFlow());
+  return head('Connect API', 'Import your code, then connect the running API.') + errBox() + (S.project ? projectOverview(S.project) : importFlow());
 },
 map(){
-  if(!S.project) return head('API map', 'How endpoints feed values to each other.') + needProject();
-  return head('API map', 'An arrow means one endpoint gives a value the next one needs. Select a box to see which values.') +
+  if(!S.project) return head('API map') + needProject();
+  return head('API map', 'Data dependencies between endpoints.') +
   `<div class="mapwrap"><div class="panel mapbox">${drawMap()}<div class="legend"><span><i></i>Data link</span><span><i class="rule"></i>Business rule</span><span><b class="ok">&#10003;</b>Passed</span><span><b class="bad">&#10005;</b>Failed</span></div></div>${nodeSide()}</div>`;
 },
 console(){
-  if(!S.project) return head('Run test', 'Describe what must be true; the agent plans and runs it.') + needProject();
+  if(!S.project) return head('Run test') + needProject();
   const pl = S.plan;
-  return head('Run test', 'Write a goal in plain language. The agent plans a journey, a checker verifies the plan, then it runs against the live API.') + verifyBanner() +
+  return head('Run test') + verifyBanner() +
   `<div class="panel" style="margin-bottom:16px">
     <label class="f" for="goal">Goal</label>
     <textarea id="goal" rows="2" placeholder="What must always be true? For example: users cannot see each other's data" oninput="S.goal=this.value;$('#run').disabled=S.running||!this.value.trim()">${esc(S.goal)}</textarea>
@@ -446,7 +451,7 @@ console(){
     <button class="btn" id="run" type="button" onclick="startRun()" ${S.running||!S.goal.trim()?'disabled':''}>${S.running?spin+' Running':icon('play')+' Run journey'}</button></div>
   </div>
   ${S.done && S.done.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow"><b>The run stopped.</b> ${esc(S.done.error)}</div></div>` : ''}
-  ${S.done && S.done.status==='incomplete' ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow"><b>Incomplete run.</b> It stopped before the last step, so this is not a pass.</div></div>` : ''}
+  ${S.done && S.done.status==='incomplete' ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow"><b>Incomplete run.</b></div></div>` : ''}
   ${pl ? `<div class="panel flush">
     <div class="row between" style="padding:16px 20px">
       <div class="row"><h2>Verified plan</h2><span class="tag">${pl.planner==='llm' ? icon('sparkle')+'Planned by AI' : icon('rules')+'Planned by rules'+(pl.fallback?' (AI fallback)':'')}</span><span class="tag">${pl.steps.length} steps</span><span class="tag">${pl.users.map(esc).join(', ')}</span></div>
@@ -456,13 +461,13 @@ console(){
     ${pl.steps.map((p,i) => { const s = S.steps[i]; const e = ep(p.operation_id);
       return s ? `<button type="button" class="step ${s.result==='FAIL'?'fail':''}" onclick="openStep(${i})" aria-label="Step ${i+1}, ${esc(s.step)}, ${s.result}. Open details"><span class="mono muted">${i+1}</span><span><span class="actor ${s.actor}">${s.actor}</span></span><span><span class="verb ${s.method}">${s.method}</span></span><span class="mono path">${esc(s.path)} <span class="muted">· ${esc(s.step)}</span></span><span class="mono code ${s.status<300?'':'bad'}">${s.status}</span><span class="mono lat muted">${s.latency_ms} ms</span><span><span class="result ${s.result}">${s.result}</span></span></button>`
       : `<div class="step waiting"><span class="mono">${i+1}</span><span><span class="actor">${esc(p.actor)}</span></span><span><span class="verb">${e.method}</span></span><span class="mono path">${esc(e.path)} · ${esc(p.id)}</span><span></span><span></span><span>${S.pending===i+1?spin:'<span class="mono" style="font-size:12px">queued</span>'}</span></div>`; }).join('')}
-  </div>` : S.running ? `<div class="panel empty">${spin}<h3 style="margin-top:12px">Planning the journey</h3>${S.planner==='llm'?'Asking Gemini for a plan, then checking it against the safety rules.':'Checking the plan against the API description.'}</div>`
+  </div>` : S.running ? `<div class="panel empty">${spin}<h3 style="margin-top:12px">Planning the journey</h3></div>`
   : `<div class="panel empty"><h3>No run yet</h3>Pick a goal above and run the journey.</div>`}`;
 },
 builder(){
-  if(!S.project) return head('Request builder', 'Send one request by hand, like Postman.') + needProject();
+  if(!S.project) return head('Request builder') + needProject();
   const e = ep(S.b.op), r = S.b.res;
-  return head('Request builder', 'Send any single request by hand, like Postman. SentinelAPI logs in for you and checks the answer against the API description.') +
+  return head('Request builder') +
   `<div class="panel" style="margin-bottom:16px">
     <div class="cols-2"><div><label class="f" for="b-op">Endpoint</label><select id="b-op" onchange="S.b.op=this.value;prefillBody();render()">${S.project.endpoints.map(x => `<option value="${esc(x.operation_id)}" ${x.operation_id===S.b.op?'selected':''}>${x.method}  ${esc(x.path)}  (${esc(x.operation_id)})</option>`).join('')}</select></div>
     <div><label class="f" for="b-actor">Send as</label>${e.requires_auth ? `<select id="b-actor" onchange="S.b.actor=this.value">${Object.entries({user_a:S.ua.email,user_b:S.ub.email}).map(([k,v]) => `<option value="${k}" ${S.b.actor===k?'selected':''}>${k} (${esc(v)})</option>`).join('')}</select>` : `<input id="b-actor" type="text" disabled value="No login needed (public endpoint)">`}</div></div>
@@ -473,12 +478,12 @@ builder(){
   </div>
   ${!r ? `<div class="panel empty"><h3>No response yet</h3>Pick an endpoint and send the request.</div>` : r.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow">${esc(r.error)}</div></div>` : `
   <div class="split"><div class="panel"><div class="panel-head"><h2>Response</h2><div class="row mono"><span class="${r.response.status<300?'ok':'bad'}">${r.response.status}</span><span class="muted">${r.latency_ms} ms</span></div></div><pre style="max-height:380px;margin:0">${J(r.response.body)}</pre></div>
-  <div class="panel"><h2>Automatic checks</h2><p class="muted" style="font-size:14px;margin:4px 0 12px">Decided by fixed rules from the API description, not by AI.</p>${r.checks.map(checkRow).join('')}
+  <div class="panel"><h2>Automatic checks</h2>${r.checks.map(checkRow).join('')}
   ${r.checks.filter(c => !c.passed).map(c => `<p style="font-size:14px;margin:12px 0 0">${esc(c.message)}.</p>`).join('')}
   <h3 style="margin-top:18px">Request sent</h3><pre>${J(r.request)}</pre></div></div>`}`;
 },
 findings(){
-  const h = head('Findings', 'Problems confirmed by fixed checks, each with the exact steps to reproduce it.') + verifyBanner();
+  const h = head('Findings') + verifyBanner();
   if(!S.findings.length) return h + `<div class="panel empty"><h3>${S.running?'Run in progress':'No findings yet'}</h3>${S.done && !S.done.error && S.done.status!=='incomplete'?'The last run found no problems.':'Run a goal from the Run test screen.'}${S.done || S.running?'':`<br><button class="btn" type="button" onclick="go('console')">Run a test ${icon('arrow')}</button>`}</div>`;
   const order = {critical:0, high:1, medium:2};
   return h + '<div class="stack">' + S.findings.map((f,i) => [f,i]).sort((a,b) => order[a[0].severity]-order[b[0].severity]).map(([f,i]) => { const c = f.confirmed;
@@ -498,16 +503,39 @@ findings(){
     </div>
     <details><summary>Evidence (request and response)</summary><pre>${J(f.evidence)}</pre></details></article>`; }).join('') + '</div>';
 },
+cli(){
+  return head('Run Sentinel in your project locally', 'For private and confidential repositories. Works with your Claude coding agent too.') +
+  CLI.map(([title, list]) => `<div class="panel flush" style="margin-bottom:16px"><div class="panel-head" style="padding-bottom:14px"><h2>${title}</h2></div>${list.map(([text, cmd]) => `<div class="cmd"><p>${esc(text)}</p><pre>${esc(cmd)}</pre><button type="button" class="btn secondary small" onclick="copyCmd(this)">Copy</button></div>`).join('')}</div>`).join('');
+},
 safety(){
-  if(!S.project) return head('Safety checks', 'Every plan is checked before a single request is sent.') + needProject();
+  if(!S.project) return head('Safety checks') + needProject();
   const s = S.safety;
   const rules = ['Only endpoints listed in the API description','Only the connected server (' + esc(S.project.base_url) + ')','No PUT, PATCH or DELETE: nothing is changed or deleted','At most 50 requests per run and 20 steps per plan','Every user logs in before using protected endpoints','Every step carries at least one check'];
-  return head('Safety checks', 'The AI may suggest any plan, but code checks it before a single request is sent. Seven deliberately dangerous plans are fed to the checker below.') +
+  return head('Safety checks', 'Every plan is validated before it runs.') +
   `<div class="split" style="margin-bottom:16px"><div class="panel"><h2>Fixed safety rules</h2><ul style="margin:12px 0 0;padding-left:18px;color:var(--muted);line-height:2">${rules.map(r => `<li>${r}</li>`).join('')}</ul></div>
   <div class="panel" style="display:grid;place-items:center;text-align:center;min-height:100%">${!s ? spin : s.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow">${esc(s.error)}</div></div>` :
     `<div><div style="font:600 56px/1 var(--mono);letter-spacing:-.02em">${s.filter(x=>x.blocked).length}<span class="muted"> / ${s.length}</span></div><p class="muted" style="margin:10px 0 0">dangerous plans blocked before sending</p></div>`}</div></div>
   ${Array.isArray(s) ? `<div class="panel flush"><table><thead><tr><th>Dangerous plan</th><th>Verdict</th><th>Reason the checker gave</th></tr></thead><tbody>${s.map(x => `<tr><td>${esc(x.name)}</td><td>${x.blocked?'<span class="result PASS">BLOCKED</span>':'<span class="result FAIL">ALLOWED</span>'}</td><td class="muted" style="font-size:14px">${esc(x.errors[0]||'')}${x.errors.length>1?` <span class="tag">+${x.errors.length-1} more</span>`:''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }};
+
+const CLI = [
+  ['Setup', [
+    ['Install', 'uv sync'],
+    ['Configure API, users and goals', 'notepad sentinel.json']]],
+  ['Commands', [
+    ['Scan a repository', '.\\sentinel.cmd scan C:\\path\\to\\project --base http://localhost:3000'],
+    ['Test a goal', '.\\sentinel.cmd run --goal "Users must not be able to see each other\'s orders"'],
+    ['Release check', '.\\sentinel.cmd check --report sentinel-out'],
+    ['Plan with Gemini', '.\\sentinel.cmd run --goal "All answers must follow the API description" --planner ai'],
+    ['Compare testers', '.\\sentinel.cmd compare']]],
+  ['Coding agent', [
+    ['Paste into Claude Code', 'Run .\\sentinel.cmd check --report sentinel-out and explain the findings.']]]
+];
+function copyCmd(btn){
+  navigator.clipboard.writeText(btn.previousElementSibling.textContent)
+    .then(() => btn.textContent = 'Copied', () => btn.textContent = 'Select and copy');
+  setTimeout(() => btn.textContent = 'Copy', 2000);
+}
 
 function importFlow(){
   const s = S.scan, srcs = [['github','github','GitHub link'],['zip','import','Upload .zip']];
@@ -519,7 +547,7 @@ function importFlow(){
   </div>
   ${s ? `<div class="stats"><div><div class="stat-k">Files read</div><div class="stat-v">${s.files_scanned}</div></div><div><div class="stat-k">Routes in code</div><div class="stat-v">${s.routes.length}</div></div><div><div class="stat-k">Framework</div><div class="stat-v small">${esc(s.frameworks.join(', ')||'Unknown')}</div></div><div><div class="stat-k">OpenAPI file</div><div class="stat-v small">${esc(s.spec_file||'Read from server')}</div></div></div>
   <div class="split"><div class="panel flush"><div class="panel-head"><div><h2>Routes found in the code</h2><p>${esc(s.source)}</p></div></div><div class="scroll" style="margin-top:12px"><table><thead><tr><th>Method</th><th>Path</th><th>Where</th></tr></thead><tbody>${s.routes.map(r => `<tr><td><span class="verb ${r.method}">${r.method}</span></td><td class="mono">${esc(r.path)}</td><td class="mono muted" style="font-size:12px">${esc(r.file)}:${r.line}</td></tr>`).join('')}</tbody></table></div></div>
-  <div class="panel"><h2>Connect to the running API</h2><p class="muted" style="font-size:14px;margin:4px 0 16px">SentinelAPI reads the live API description and tests it with two test users. Use test accounts that already exist, and an endpoint named <b>login</b> that returns a token.</p>
+  <div class="panel"><h2>Connect to the running API</h2><p class="muted" style="font-size:14px;margin:4px 0 16px">Needs OpenAPI 3 and a <span class="mono">login</span> endpoint.</p>
     <div class="field"><label class="f" for="base">API address</label><input id="base" type="url" placeholder="http://localhost:3000" value="${esc(S.base)}" oninput="S.base=this.value"></div>
     <div class="cols-2 field"><div><label class="f" for="ua">Test user A (email, password)</label><input id="ua" type="email" autocomplete="off" value="${esc(S.ua.email)}" oninput="S.ua.email=this.value"><input aria-label="Test user A password" type="password" autocomplete="off" style="margin-top:6px" value="${esc(S.ua.password)}" oninput="S.ua.password=this.value"></div>
     <div><label class="f" for="ub">Test user B (email, password)</label><input id="ub" type="email" autocomplete="off" value="${esc(S.ub.email)}" oninput="S.ub.email=this.value"><input aria-label="Test user B password" type="password" autocomplete="off" style="margin-top:6px" value="${esc(S.ub.password)}" oninput="S.ub.password=this.value"></div></div>
@@ -538,11 +566,11 @@ function projectOverview(p){
     <div><div class="stat-k">Hidden routes</div><div class="stat-v">${cmp ? cmp.undocumented.length : '–'}</div></div>
     <div><div class="stat-k">Findings</div><div class="stat-v ${S.findings.length?'bad':''}">${S.done || S.findings.length ? S.findings.length : '–'}</div></div>
   </div>
-  ${cmp ? `<div class="panel" style="margin-bottom:16px"><h2>Code against the live API</h2><p class="muted" style="font-size:14px;margin:4px 0 14px">Every route written in the code is matched against what the running API says it offers.</p>
+  ${cmp ? `<div class="panel" style="margin-bottom:16px"><h2>Code against the live API</h2><div style="height:14px"></div>
     <div class="cols-3"><div class="box"><div class="big ok">${cmp.matched.length}</div><div class="muted" style="font-size:14px">in the code and documented</div></div>
     <div class="box" style="${cmp.undocumented.length?'border-color:var(--line-strong)':''}"><div class="big">${cmp.undocumented.length}</div><div class="muted" style="font-size:14px">hidden: in the code but not documented</div><div class="list">${cmp.undocumented.map(r => `<div class="mono" style="font-size:12px"><span class="verb ${r.method}">${r.method}</span> ${esc(r.path)} <span class="muted">${esc(r.file)}:${r.line}</span></div>`).join('')}</div></div>
     <div class="box"><div class="big">${cmp.not_in_code.length}</div><div class="muted" style="font-size:14px">documented but missing from the code</div><div class="list">${cmp.not_in_code.map(r => `<div class="mono" style="font-size:12px">${r.method} ${esc(r.path)}</div>`).join('')}</div></div></div>
-    ${cmp.undocumented.length ? `<div class="notice" style="margin:14px 0 0">${icon('info')}<div class="grow">Hidden routes are often debug or admin doors left open. Anyone testing from the documentation alone would never know they exist.</div></div>` : ''}</div>` : ''}
+  </div>` : ''}
   <div class="panel flush"><div class="panel-head"><h2>Endpoint inventory</h2></div>
   <table style="margin-top:12px"><thead><tr><th>Method</th><th>Path</th><th>Operation</th><th>Login</th>${cmp?'<th>In the code</th>':''}</tr></thead><tbody>${p.endpoints.map(e => `<tr><td><span class="verb ${e.method}">${e.method}</span></td><td class="mono">${esc(e.path)}</td><td class="mono muted">${esc(e.operation_id)}</td><td>${e.requires_auth ? '<span class="tag">Bearer token</span>' : '<span class="muted" style="font-size:13px">Public</span>'}</td>${cmp?`<td class="mono muted" style="font-size:12px">${esc(where[e.operation_id]||'–')}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
 }
@@ -557,7 +585,7 @@ function checkerLine(pl){
 function verifyBanner(){
   const v = S.verify; if(!v) return '';
   if(v.ok === null) return `<div class="notice" role="status">${spin}<div class="grow">Running the same goal again to check that “${esc(v.title)}” is gone.</div></div>`;
-  return v.ok ? `<div class="notice success" role="status">${icon('check')}<div class="grow"><b>Fix verified.</b> “${esc(v.title)}” no longer happens. The same goal was run again and the check now passes.</div><button class="btn secondary small" type="button" onclick="S.verify=null;render()">Dismiss</button></div>`
+  return v.ok ? `<div class="notice success" role="status">${icon('check')}<div class="grow"><b>Fix verified.</b> “${esc(v.title)}” no longer happens. </div><button class="btn secondary small" type="button" onclick="S.verify=null;render()">Dismiss</button></div>`
     : `<div class="notice error" role="alert">${icon('x')}<div class="grow"><b>Fix not verified.</b> “${esc(v.title)}” still happens, or the run could not finish.</div><button class="btn secondary small" type="button" onclick="S.verify=null;render()">Dismiss</button></div>`;
 }
 
@@ -615,7 +643,7 @@ function drawMap(){
 }
 function nodeSide(){
   const g = S.project.graph;
-  if(!S.selNode) return `<div class="side panel"><h2>${g.nodes.length} endpoints, ${g.edges.length} links</h2><p class="muted" style="margin:8px 0 0">Select a box to see what it needs and what it gives. Start with <b style="color:var(--text)">login</b>: most others depend on it.</p></div>`;
+  if(!S.selNode) return `<div class="side panel"><h2>${g.nodes.length} endpoints, ${g.edges.length} links</h2><p class="muted" style="margin:8px 0 0">Select an endpoint.</p></div>`;
   const e = ep(S.selNode), st = status(S.selNode);
   const rows = (list, key, none) => list.map(x => `<button type="button" class="link-row" onclick="selectNode(${A(x[key])})"><span>${esc(x[key])}</span><span>${esc(x.field)}</span></button>`).join('') || `<div class="muted">${none}</div>`;
   return `<div class="side panel"><div class="row between"><h2 class="mono" style="font-size:15px">${esc(e.operation_id)}</h2>${st?`<span class="result ${st==='fail'?'FAIL':'PASS'}">${st.toUpperCase()}</span>`:''}</div>

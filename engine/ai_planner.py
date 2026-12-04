@@ -183,7 +183,7 @@ async def _gemini(prompt: str) -> dict:
     model = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.5-flash-lite"
     mode = os.getenv("LLM_MODE", "replay").strip()
     cache_file = CACHE / f"{hashlib.sha256((model + prompt).encode()).hexdigest()[:24]}.json"
-    # Replay mode reuses a saved answer for the exact same question, so a demo works without internet.
+    # Replay mode reuses a saved answer for the exact same question, so it also works without internet.
     if mode == "replay" and cache_file.exists():
         return json.loads(cache_file.read_text("utf-8"))
     if not key:
