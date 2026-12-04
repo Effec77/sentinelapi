@@ -21,7 +21,7 @@ def _load_env() -> None:
     """Read KEY=value lines from .env into the environment (real environment variables win)."""
     env = ROOT / ".env"
     if env.exists():
-        for line in env.read_text("utf-8").splitlines():
+        for line in env.read_text("utf-8-sig").splitlines():
             key, sep, value = line.partition("=")
             if sep and not line.lstrip().startswith("#"):
                 os.environ.setdefault(key.strip(), value.strip())
@@ -29,17 +29,13 @@ def _load_env() -> None:
 
 _load_env()
 
-from engine.ai_planner import PlannerError, ai_plan, check_plan, unsafe_examples  # noqa: E402
+from engine.ai_planner import PlannerError, ai_plan, check_plan, explain, unsafe_examples  # noqa: E402
 from engine.core import build_graph, graph_json, load_spec, plan, run_journey, validate  # noqa: E402
 from engine.export import pytest_for  # noqa: E402
 from engine.repo_scan import RepoError, compare, download_github, read_zip, scan  # noqa: E402
 
 log = logging.getLogger("sentinelapi")
-SHOPLITE = "http://localhost:8001"
 WEB = ROOT / "web" / "index.html"
-DEMO_ACTORS = {"user_a": {"email": "alice@shoplite.test", "password": "alice123"},
-               "user_b": {"email": "bob@shoplite.test", "password": "bob123"}}
-
 app = FastAPI(title="SentinelAPI")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
 
@@ -68,32 +64,18 @@ async def _make_project(name: str, base_url: str, spec: dict, actors: dict, code
         endpoints = load_spec(spec)
     except (ValueError, KeyError) as e:
         raise HTTPException(422, f"The API description for {name} could not be read: {e}") from e
-    async with httpx.AsyncClient(timeout=3) as c:
-        try:
-            switches = (await c.get(f"{base_url}/__faults")).status_code == 200
-        except httpx.HTTPError:
-            switches = False  # not every API has bug switches; the UI hides the panel
     routes = (code or {}).get("routes", [])
-    has_reset = switches or any(r["path"] == "/__reset" for r in routes)
+    has_reset = any(r["path"] == "/__reset" for r in routes)
     pid = uuid.uuid4().hex[:8]
     PROJECTS[pid] = {"id": pid, "name": name, "base_url": base_url, "endpoints": endpoints, "auth": "Bearer token",
-                     "graph": graph_json(build_graph(endpoints)), "actors": actors, "fault_switches": switches,
+                     "graph": graph_json(build_graph(endpoints)), "actors": actors,
                      "reset_path": "/__reset" if has_reset else None,
                      "code": code and {**{k: v for k, v in code.items() if k != "spec"}, "compare": compare(routes, endpoints)}}
     return project(pid)
 
 
-@app.post("/api/projects/demo")
-async def demo_project():
-    spec = await _fetch_spec(SHOPLITE)
-    if spec is None:
-        raise HTTPException(503, "ShopLite is not running on port 8001. Start it with ./dev.ps1")
-    return await _make_project("ShopLite", SHOPLITE, spec, DEMO_ACTORS, None)
-
-
 class ScanIn(BaseModel):
-    github_url: str | None = None
-    sample: bool = False
+    github_url: str
 
 
 def _save_scan(source: str, files: list[tuple[str, str]]) -> dict:
@@ -108,12 +90,6 @@ def _save_scan(source: str, files: list[tuple[str, str]]) -> dict:
 
 @app.post("/api/scans")
 async def scan_repo(body: ScanIn):
-    if body.sample:
-        folder = ROOT / "target_api"
-        files = [(f"shoplite/{p.name}", p.read_text("utf-8")) for p in folder.glob("*.py")]
-        return _save_scan("sample repo (ShopLite source)", files)
-    if not body.github_url:
-        raise HTTPException(422, "Give a GitHub link, upload a .zip, or choose the sample repo")
     try:
         files = read_zip(await download_github(body.github_url))
     except RepoError as e:
@@ -153,12 +129,12 @@ async def connect_project(body: ConnectIn):
         raise HTTPException(404, "Scan not found; import the repo again")
     base = body.base_url.strip().rstrip("/")
     if not base.startswith(("http://", "https://")):
-        raise HTTPException(422, f"'{base}' is not a web address. Use the form http://localhost:8001")
+        raise HTTPException(422, f"'{base}' is not a web address. Use the form http://localhost:3000")
     spec = await _fetch_spec(base) or s["spec"]
     if spec is None:
         raise HTTPException(502, f"No API description at {base}/openapi.json and none in the repo. Is the API running?")
     actors = {"user_a": body.user_a.model_dump(), "user_b": body.user_b.model_dump()}
-    name = "ShopLite" if s["source"].startswith("sample") else s["source"].rstrip("/").split("/")[-1].removesuffix(".zip")
+    name = s["source"].rstrip("/").split("/")[-1].removesuffix(".zip")
     return await _make_project(name, base, spec, actors, s)
 
 
@@ -226,32 +202,6 @@ async def send(pid: str, body: SendIn):
             "latency_ms": round(ms, 1), "checks": checks}
 
 
-# ---------- bug switches ----------
-class FaultsIn(BaseModel):
-    faults: list[str]
-
-
-@app.get("/api/projects/{pid}/faults")
-async def get_faults(pid: str):
-    p = _proj(pid)
-    if not p["fault_switches"]:
-        raise HTTPException(404, "This API has no bug switches")
-    async with httpx.AsyncClient(timeout=5) as c:
-        return (await c.get(f"{p['base_url']}/__faults")).json()
-
-
-@app.post("/api/projects/{pid}/faults")
-async def set_faults(pid: str, body: FaultsIn):
-    p = _proj(pid)
-    if not p["fault_switches"]:
-        raise HTTPException(404, "This API has no bug switches")
-    async with httpx.AsyncClient(timeout=5) as c:
-        r = await c.post(f"{p['base_url']}/__faults", json={"faults": body.faults})
-    if r.status_code != 200:
-        raise HTTPException(502, f"ShopLite refused the bug switch change: {r.text}")
-    return r.json()
-
-
 # ---------- safety ----------
 @app.get("/api/projects/{pid}/safety")
 def safety(pid: str):
@@ -311,14 +261,9 @@ async def create_run(body: RunIn):
             await emit("plan.ready", {"planner": journey["planner"], "steps": journey["steps"], "users": journey["actors"],
                                       "checker": checker, "fallback": fallback})
             await _reset(p)
-            await asyncio.sleep(0.4)
 
-            async def slow_emit(name, data):
-                await emit(name, data)
-                if name == "step.completed":
-                    await asyncio.sleep(0.45)  # pacing so the live console is watchable
-
-            res = await run_journey(journey, p["endpoints"], p["base_url"], p["actors"], slow_emit)
+            res = await run_journey(journey, p["endpoints"], p["base_url"], p["actors"], emit,
+                                    explain=explain if body.planner == "llm" else None)
             res.pop("finding_list")
             run["status"] = "completed"
             await emit("run.completed", res)

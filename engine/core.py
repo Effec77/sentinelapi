@@ -56,6 +56,7 @@ def load_spec(spec: dict) -> list[dict]:
                 "method": method.upper(),
                 "path": path,
                 "path_params": [p["name"] for p in params if p["in"] == "path"],
+                "param_types": {p["name"]: p.get("schema", {}).get("type") for p in params},
                 "query_params": [p["name"] for p in params if p["in"] == "query"],
                 "body_schema": body,
                 "responses": responses,
@@ -70,6 +71,18 @@ def _fields(schema: dict | None) -> set[str]:
     if schema.get("type") == "array":
         schema = schema.get("items", {})
     return set(schema.get("properties", {}))
+
+
+def _types(schema: dict | None) -> dict:
+    if not schema:
+        return {}
+    if schema.get("type") == "array":
+        schema = schema.get("items", {})
+    return {k: v.get("type") for k, v in schema.get("properties", {}).items()}
+
+
+def _compatible(a: str | None, b: str | None) -> bool:
+    return not a or not b or a == b or {a, b} == {"integer", "number"}
 
 
 def _resource(path: str) -> str:
@@ -109,9 +122,15 @@ def build_graph(endpoints: list[dict]) -> nx.DiGraph:
             # exact field-name match (producers: collection reads and creators)
             if is_list or prod["method"] == "POST":
                 ins = set(cons["path_params"]) | set(cons["query_params"]) | _fields(cons["body_schema"])
+                gives = _types(ok_schema(prod))
+                needs = {**_types(cons["body_schema"]), **cons.get("param_types", {})}
                 for f in sorted((out & ins) - {"token"}):
-                    if prod is not token_producer:
+                    if prod is not token_producer and _compatible(gives.get(f), needs.get(f)):
                         add(prod["operation_id"], cons["operation_id"], f, 0.9)
+                # names match at the end: "id" of a product feeds "productId"
+                same = _resource(prod["path"]).rstrip("s") + "Id"
+                if "id" in out and same in ins and _compatible(gives.get("id"), needs.get(same)):
+                    add(prod["operation_id"], cons["operation_id"], f"id→{same}", 0.75)
             # same resource family, state-changing producer
             if prod["method"] == "POST" and cons["method"] == "POST" and _resource(prod["path"]) == "cart" \
                     and _resource(cons["path"]) == "orders":
@@ -130,44 +149,103 @@ def graph_json(g: nx.DiGraph) -> dict:
 
 
 # ---------- deterministic planner ----------
+SHORT = {"add_cart_item": "add_item"}
+STATUS, SCHEMA = {"kind": "status"}, {"kind": "schema"}
+
+
+def _producer(g: nx.DiGraph, op: str, field: str, by_id: dict) -> str | None:
+    """The GET endpoint that gives `field` to `op`, preferring a plain list."""
+    found = [u for u, _, d in g.in_edges(op, data=True)
+             if not d["rule"] and d["field"] in (field, f"id\u2192{field}") and by_id[u]["method"] == "GET"]
+    return min(found, key=lambda u: (bool(by_id[u]["query_params"]), u), default=None)
+
+
+def _bindings(g: nx.DiGraph, op: str, by_id: dict, ids: dict[str, str]) -> dict:
+    """Fill every value `op` needs from the step or lookup that the graph says gives it."""
+    ep, out = by_id[op], {}
+    wanted = [("path", n) for n in ep["path_params"]]
+    wanted += [("body", n) for n in sorted((ep["body_schema"] or {}).get("properties", {})) if n.lower().endswith("id")]
+    for where, name in wanted:
+        creator = next((u for u, _, d in g.in_edges(op, data=True) if d["field"] == f"id\u2192{name}" and u in ids), None)
+        if creator:
+            out[f"{where}.{name}"] = "{{steps.%s.body.id}}" % ids[creator]
+        elif source := _producer(g, op, name, by_id):
+            out[f"{where}.{name}"] = "{{steps.%s.body[0].%s}}" % (ids.get(source, source), name)
+    return out
+
+
+def _before(g: nx.DiGraph, op: str, by_id: dict) -> list[str]:
+    """Every state-changing endpoint that must run before `op` (login first), in dependency order."""
+    data = nx.DiGraph([(u, v) for u, v, d in g.edges(data=True) if not d["rule"]])
+    data.add_nodes_from(g.nodes)
+    need = {u for u in nx.ancestors(data, op) if by_id[u]["method"] == "POST" and u != "register"}
+    order = list(by_id)
+    return list(nx.lexicographical_topological_sort(data.subgraph(need), key=order.index))
+
+
 def plan(goal: str, endpoints: list[dict]) -> dict:
-    g = goal.lower()
-    if any(k in g for k in ("see each other", "access", "other user")):
-        steps = [
-            {"id": "login_a", "operation_id": "login", "actor": "user_a", "bindings": {}, "expect": [{"kind": "status"}, {"kind": "schema"}]},
-            {"id": "add_item_a", "operation_id": "add_cart_item", "actor": "user_a",
-             "bindings": {"body.productId": "{{steps.list_products.body[0].productId}}"}, "expect": [{"kind": "status"}]},
-            {"id": "create_order_a", "operation_id": "create_order", "actor": "user_a", "bindings": {}, "expect": [{"kind": "status"}, {"kind": "schema"}]},
-            {"id": "login_b", "operation_id": "login", "actor": "user_b", "bindings": {}, "expect": [{"kind": "status"}]},
-            {"id": "get_order_as_b", "operation_id": "get_order", "actor": "user_b",
-             "bindings": {"path.orderId": "{{steps.create_order_a.body.id}}"}, "expect": [{"kind": "access_denied"}]},
-        ]
+    """Rule-based planner: works out the steps from the dependency graph. No AI."""
+    text = goal.lower()
+    g = build_graph(endpoints)
+    by_id = {e["operation_id"]: e for e in endpoints if e["method"] not in {"PUT", "PATCH", "DELETE"}}
+    g = g.subgraph(by_id)
+    if "login" not in by_id:
+        raise ValueError("The rule-based planner needs an endpoint called 'login'")
+
+    def step(op, actor, ids, sid=None, expect=None, **extra):
+        sid = sid or op
+        binds = _bindings(g, op, by_id, ids)
+        ids[op] = sid
+        return {"id": sid, "operation_id": op, "actor": actor, "bindings": binds,
+                "expect": expect or [STATUS], **extra}
+
+    ids: dict[str, str] = {}
+    if any(k in text for k in ("see each other", "access", "other user", "another user", "private")):
+        pair = next(((u, v) for u, v, d in g.edges(data=True) if d["field"].startswith("id\u2192")
+                     and by_id[v]["method"] == "GET" and by_id[v]["requires_auth"]), None)
+        if not pair:
+            raise ValueError("No create-then-read pair was found to test access with")
+        create, read = pair
+        steps = [step(op, "user_a", ids, f"{SHORT.get(op, op)}_a", [STATUS, SCHEMA] if op == "login" else None)
+                 for op in _before(g, create, by_id)]
+        steps.append(step(create, "user_a", ids, f"{create}_a", [STATUS, SCHEMA]))
+        steps.append(step("login", "user_b", dict(ids), "login_b"))
+        steps.append(step(read, "user_b", ids, f"{read}_as_b", [{"kind": "access_denied"}]))
         actors = ["user_a", "user_b"]
-    elif "stock" in g:
-        steps = [
-            {"id": "login", "operation_id": "login", "actor": "user_a", "bindings": {}, "expect": [{"kind": "status"}]},
-            {"id": "list_products", "operation_id": "list_products", "actor": "user_a", "bindings": {}, "expect": [{"kind": "status"}]},
-            {"id": "get_product_before", "operation_id": "get_product", "actor": "user_a",
-             "bindings": {"path.productId": "{{steps.list_products.body[0].productId}}"}, "expect": [{"kind": "status"}],
-             "record": {"stock_before": "stock"}},
-            {"id": "add_item", "operation_id": "add_cart_item", "actor": "user_a",
-             "bindings": {"body.productId": "{{steps.list_products.body[0].productId}}", "body.quantity": "2"}, "expect": [{"kind": "status"}]},
-            {"id": "create_order", "operation_id": "create_order", "actor": "user_a", "bindings": {}, "expect": [{"kind": "status"}, {"kind": "schema"}]},
-            {"id": "get_product_after", "operation_id": "get_product", "actor": "user_a",
-             "bindings": {"path.productId": "{{steps.list_products.body[0].productId}}"},
-             "expect": [{"kind": "value_delta", "field": "stock", "var": "stock_before", "delta": -2}]},
-        ]
+    elif "stock" in text:
+        pair = next(((u, v) for u, v, d in g.edges(data=True) if d["rule"]), None)
+        if not pair:
+            raise ValueError("No stock rule applies to this API")
+        action, read = pair
+        param = by_id[read]["path_params"][0]
+        lister = _producer(g, read, param, by_id)
+        steps = [step("login", "user_a", ids), step(lister, "user_a", ids)]
+        before = step(read, "user_a", ids, f"{read}_before", record={"stock_before": "stock"})
+        steps.append(before)
+        for op in _before(g, action, by_id):
+            if op != "login":
+                s = step(op, "user_a", ids, SHORT.get(op, op))
+                s["bindings"]["body.quantity"] = "2"
+                steps.append(s)
+        steps.append(step(action, "user_a", ids, expect=[STATUS, SCHEMA]))
+        after = step(read, "user_a", ids, f"{read}_after",
+                     [{"kind": "value_delta", "field": "stock", "var": "stock_before", "delta": -2}])
+        after["bindings"] = dict(before["bindings"])
+        steps.append(after)
         actors = ["user_a"]
-    else:  # G3 conformance walk in dependency order, logout last
-        order = ["login", "list_products", "get_product", "add_cart_item", "create_order", "get_order", "search", "logout"]
-        binds = {
-            "get_product": {"path.productId": "{{steps.list_products.body[0].productId}}"},
-            "add_cart_item": {"body.productId": "{{steps.list_products.body[0].productId}}"},
-            "get_order": {"path.orderId": "{{steps.create_order.body.id}}"},
-            "search": {"query.q": "key"},
-        }
-        steps = [{"id": op, "operation_id": op, "actor": "user_a", "bindings": binds.get(op, {}),
-                  "expect": [{"kind": "status"}, {"kind": "schema"}]} for op in order]
+    else:  # walk every endpoint in dependency order, logout last
+        data = nx.DiGraph([(u, v) for u, v, d in g.edges(data=True) if not d["rule"]])
+        data.add_nodes_from(g.nodes)
+        order = list(by_id)
+        walk = [op for op in nx.lexicographical_topological_sort(
+            data, key=lambda o: (o != "login", order.index(o))) if op not in ("register", "logout")]
+        walk += ["logout"] if "logout" in by_id else []
+        steps = []
+        for op in walk:
+            s = step(op, "user_a", ids, expect=[STATUS, SCHEMA])
+            if "q" in by_id[op]["query_params"]:
+                s["bindings"]["query.q"] = "key"
+            steps.append(s)
         actors = ["user_a"]
     return {"goal": goal, "actors": actors, "steps": steps, "planner": "deterministic"}
 
@@ -216,13 +294,21 @@ def validate(check: dict, ep: dict, status: int, body: Any, latency: float, acto
         ok = status in (401, 403, 404)
         return dict(kind=kind, expected="401/403/404", actual=str(status), passed=ok,
                     message="" if ok else f"user '{actor}' read data belonging to another user")
+    if kind == "value_equals":
+        got = (body or {}).get(check["field"]) if isinstance(body, dict) else None
+        ok = got == check["value"]
+        return dict(kind=kind, expected=f"{check['field']} == {check['value']}", actual=f"{check['field']} == {got}",
+                    passed=ok, message="" if ok else f"{check['field']} should be {check['value']}, but is {got}")
     if kind == "value_delta":
-        before = vars[check["var"]]
+        before = vars.get(check["var"])
+        if before is None:
+            return dict(kind=kind, expected=f"{check['field']} recorded earlier", actual="not recorded", passed=False,
+                        message=f"the earlier value of {check['field']} was not returned")
         want = before + check["delta"]
         got = (body or {}).get(check["field"])
         ok = got == want
         return dict(kind=kind, expected=f"{check['field']} == {before} {check['delta']:+d} = {want}", actual=f"{check['field']} == {got}",
-                    passed=ok, message="" if ok else f"{check['field']} should be {want} after the order, but is {got}")
+                    passed=ok, message="" if ok else f"{check['field']} should be {want} after the action, but is {got}")
     if kind == "latency":
         ok = latency < LATENCY_MS
         return dict(kind=kind, expected=f"< {LATENCY_MS} ms", actual=f"{latency:.0f} ms", passed=ok,
@@ -231,27 +317,29 @@ def validate(check: dict, ep: dict, status: int, body: Any, latency: float, acto
 
 
 CATEGORY = {
-    "access_denied": ("broken_object_level_authorization", "critical", "One user can read another user's orders"),
+    "access_denied": ("broken_object_level_authorization", "critical", "One user can read another user's data"),
     "schema": ("schema_violation", "high", "Response does not match the declared schema"),
-    "value_delta": ("state_inconsistency", "high", "Placing an order does not reduce stock"),
+    "value_delta": ("state_inconsistency", "high", "A stored value did not change as it should"),
     "status": ("contract_violation", "medium", "Wrong success status code"),
+    "value_equals": ("data_mismatch", "high", "A value is not what it should be"),
     "latency": ("slow_response", "medium", "Response is too slow"),
 }
 
 
 def summary(kind: str, step: dict, check: dict, n_steps: int) -> str:
     if kind == "access_denied":
-        return ("Critical: one user can read another user's orders. user_a placed an order. user_b, a different "
-                "logged-in user, then asked for that order using its id, and the shop returned the full order "
-                "instead of refusing. This means any logged-in user can read any order just by changing the number "
-                f"in the address. Repeat it with the {n_steps} steps listed above.")
+        return ("Critical: one user can read another user's data. user_a created a record. user_b, a different "
+                "logged-in user, then asked for it using its id, and the API returned it instead of refusing. "
+                f"Repeat it with the {n_steps} steps listed above.")
     if kind == "schema":
         return (f"High: the '{step['operation_id']}' answer does not match the API description ({check['message']}). "
                 "Clients that expect a number will break or compute wrong totals. "
                 f"Repeat it with the {n_steps} steps listed above.")
     if kind == "value_delta":
-        return (f"High: placing an order did not reduce product stock ({check['message']}). The shop can sell items "
-                f"it does not have. Repeat it with the {n_steps} steps listed above.")
+        return (f"High: a stored value did not change as it should ({check['message']}). "
+                f"Repeat it with the {n_steps} steps listed above.")
+    if kind == "value_equals":
+        return f"High: '{step['operation_id']}' returned the wrong data ({check['message']}). Repeat it with the {n_steps} steps listed above."
     if kind == "latency":
         return (f"Medium: '{step['operation_id']}' {check['message']}. Users will notice the delay. "
                 f"Repeat it with the {n_steps} steps listed above.")
@@ -260,7 +348,8 @@ def summary(kind: str, step: dict, check: dict, n_steps: int) -> str:
 
 
 async def run_journey(journey: dict, endpoints: list[dict], base_url: str, actors: dict[str, dict],
-                      emit, transport: httpx.AsyncBaseTransport | None = None) -> dict:
+                      emit, transport: httpx.AsyncBaseTransport | None = None, sandbox: bool = False,
+                      explain=None) -> dict:
     by_id = {e["operation_id"]: e for e in endpoints}
     step_ids = [s["id"] for s in journey["steps"]]
     results: dict[str, Any] = {}
@@ -272,6 +361,8 @@ async def run_journey(journey: dict, endpoints: list[dict], base_url: str, actor
 
         async def resolve(expr: str):
             nonlocal sent
+            if not isinstance(expr, str):
+                return expr  # a literal number or flag from the plan
             m = re.fullmatch(r"\{\{steps\.([\w]+)\.body(.*)\}\}", expr)
             if not m:
                 return expr
@@ -283,7 +374,8 @@ async def run_journey(journey: dict, endpoints: list[dict], base_url: str, actor
 
         for i, step in enumerate(journey["steps"], 1):
             ep = by_id.get(step["operation_id"])
-            if ep is None or ep["method"] in {"PUT", "PATCH", "DELETE"} or sent >= BUDGET:
+            blocked = ep is not None and not sandbox and ep["method"] in {"PUT", "PATCH", "DELETE"}
+            if ep is None or blocked or sent >= BUDGET or not ep["path"].startswith("/") or ep["path"].startswith("//"):
                 outcome = "incomplete"
                 break  # safety rules: only known ops, no destructive verbs, request budget
             await emit("step.started", {"index": i, "step": step["id"]})
@@ -293,9 +385,15 @@ async def run_journey(journey: dict, endpoints: list[dict], base_url: str, actor
             elif ep["body_schema"]:
                 for f, s in ep["body_schema"].get("properties", {}).items():
                     body[f] = sample_value(s)
-            for key, expr in step["bindings"].items():
+            values = {}
+            try:
+                for key, expr in step["bindings"].items():
+                    values[key] = await resolve(expr)
+            except (KeyError, IndexError, TypeError, ValueError):
+                outcome = "incomplete"  # an earlier answer did not contain the value this step needs
+                break
+            for key, val in values.items():
                 where, name = key.split(".", 1)
-                val = await resolve(expr)
                 if where == "path":
                     path = path.replace("{" + name + "}", str(val))
                 elif where == "query":
@@ -317,7 +415,8 @@ async def run_journey(journey: dict, endpoints: list[dict], base_url: str, actor
             if step["operation_id"] == "login" and isinstance(rbody, dict) and "token" in rbody:
                 sessions[step["actor"]] = rbody["token"]
             for var, field in step.get("record", {}).items():
-                vars[var] = rbody[field]
+                if isinstance(rbody, dict) and field in rbody:
+                    vars[var] = rbody[field]
             checks = [validate(c, ep, r.status_code, rbody, latency, step["actor"], {**vars, **c}) for c in step["expect"]]
             ok = all(c["passed"] for c in checks)
             passed += ok
@@ -337,7 +436,9 @@ async def run_journey(journey: dict, endpoints: list[dict], base_url: str, actor
                          "operation_id": ep["operation_id"], "steps_needed": needed,
                          "check": {k: c[k] for k in ("kind", "expected", "actual", "message")},
                          "evidence": {"request": req, "response": resp},
-                         "summary": summary(c["kind"], step, c, len(needed))}
+                         "summary": summary(c["kind"], step, c, len(needed)), "explained_by": "template"}
+                    if explain and (text := await explain(f)):
+                        f.update(summary=text, explained_by="ai")
                     findings.append(f)
                     await emit("finding.created", f)
     return {"steps": passed + failed, "passed": passed, "failed": failed, "findings": len(findings),

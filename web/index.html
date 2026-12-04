@@ -109,12 +109,12 @@ input:disabled{color:var(--faint)}
 .choice[aria-pressed="true"]{border-color:var(--text);color:var(--text)}
 
 /* switch: checkbox with role=switch keeps native keyboard and form behaviour */
-.switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:6px;cursor:pointer}
-.switch-row span b{font:600 13px var(--mono);margin-right:8px}
-input.switch{appearance:none;width:38px;height:22px;border-radius:11px;background:var(--line-strong);position:relative;cursor:pointer;flex-shrink:0;margin:0;transition:background-color 180ms ease}
-input.switch::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--text);transition:translate 180ms var(--ease-out)}
-input.switch:checked{background:var(--fail)}
-input.switch:checked::after{translate:16px 0}
+
+
+input
+input
+input
+input
 
 /* ---------- data ---------- */
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -183,19 +183,31 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:
 .drop{display:block;width:100%;border:1px dashed var(--line-strong);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted);background:none;font:inherit;cursor:pointer;transition:border-color 150ms ease}
 .drop b{display:block;color:var(--text);margin-bottom:4px}
 
-/* map */
-#map{height:640px;padding:0;position:relative;overflow:hidden}
-.node rect{fill:var(--bg);stroke:var(--line-strong);stroke-width:1.25;transition:stroke 150ms ease}
-.node{cursor:pointer;outline:none}.node:focus-visible rect{stroke:var(--accent);stroke-width:2}
-.node.pass rect{stroke:var(--pass)}.node.fail rect{stroke:var(--fail);fill:#1a0f0f}
-.node.sel rect{stroke:var(--text);stroke-width:2}
-.node text{fill:var(--text);font:600 13px var(--mono)}.node .p{fill:var(--muted);font:400 11px var(--mono)}
-.edge{fill:none;stroke:#4a4a4a;stroke-width:1.25}.edge.rule{stroke-dasharray:5 5;stroke:var(--muted)}
-.elabel{fill:var(--faint);font:11px var(--mono)}
-.legend{position:absolute;bottom:14px;left:18px;display:flex;gap:18px;color:var(--muted);font-size:13px}
-.legend i{display:inline-block;width:18px;height:0;border-top:1.5px solid #6a6a6a;vertical-align:middle;margin-right:6px}
-.legend i.rule{border-top-style:dashed}.legend i.p{border-color:var(--pass)}.legend i.f{border-color:var(--fail)}
-.side{position:absolute;top:16px;right:16px;width:290px;font-size:13px}
+/* map: diagram and details sit side by side, so nothing covers a node */
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+.mapbox{padding:0;overflow:auto}
+.mapbox svg{display:block;width:100%;min-width:640px;height:auto;max-height:max(460px,calc(100dvh - 300px))}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:13px;padding:12px 16px;border-top:1px solid var(--line);position:sticky;left:0}
+.legend i{display:inline-block;width:18px;height:0;border-top:1.5px solid #8a8a8a;vertical-align:middle;margin-right:6px}
+.legend i.rule{border-top-style:dashed}.legend b{font-weight:600;margin-right:4px}
+.node{cursor:pointer;outline:none}
+.node rect{fill:var(--raised);stroke:var(--line-strong);stroke-width:1.25;transition:stroke 150ms ease,opacity 150ms ease}
+.node:hover rect{stroke:var(--muted)}
+.node:focus-visible rect{stroke:var(--accent);stroke-width:2}
+.node.pass rect{stroke:var(--pass)}.node.fail rect{stroke:var(--fail);fill:#241212}
+.node.sel rect{stroke:var(--accent);stroke-width:2}
+.node text{fill:var(--text);font:600 14px var(--mono)}.node .p{fill:var(--muted);font:400 11.5px var(--mono)}
+.node .mark{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.node.pass .mark{stroke:var(--pass)}.node.fail .mark{stroke:var(--fail)}
+.node,.edge{transition:opacity 150ms ease}
+.node.dim{opacity:.35}
+.edge{fill:none;stroke:#5c5c5c;stroke-width:1.25}.edge.rule{stroke-dasharray:5 5}
+.edge.hot{stroke:var(--accent);stroke-width:1.75}.edge.dim{opacity:.15}
+.elabel{fill:var(--text);font:500 11.5px var(--mono);paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round}
+.side{font-size:13px;position:sticky;top:16px}
+.side .link-row{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:32px;align-items:center;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:12px var(--mono);text-align:left;cursor:pointer;padding:6px 0}
+.side .link-row span:last-child{color:var(--muted)}
+@media (hover:hover) and (pointer:fine){.side .link-row:hover span:first-child{color:var(--accent)}}
 
 /* step inspector: native modal dialog slid in from the right */
 dialog.inspector{margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:min(580px,100vw);border:0;border-left:1px solid var(--line);background:var(--surface);color:var(--text);padding:24px;overflow:auto;overscroll-behavior:contain}
@@ -214,7 +226,7 @@ dialog.inspector::backdrop{background:rgb(0 0 0 / .6);overflow:hidden;overscroll
   .split,.cols-2,.cols-3,.compare{grid-template-columns:1fr}
   .stats{grid-template-columns:1fr 1fr}.stats > div:nth-child(3){border-left:0}.stats > div:nth-child(n+3){border-top:1px solid var(--line)}
   .step{grid-template-columns:24px 64px 56px minmax(0,1fr) 58px}.step .lat,.step .code{display:none}
-  .side{position:static;width:auto;margin:16px}#map{height:auto}
+  .mapwrap{grid-template-columns:minmax(0,1fr)}.side{position:static}.mapbox svg{max-height:none}
 }
 </style>
 </head>
@@ -257,16 +269,24 @@ dialog.inspector::backdrop{background:rgb(0 0 0 / .6);overflow:hidden;overscroll
 <input type="file" id="zipfile" accept=".zip" hidden />
 
 <script>
-const S = {view:'overview', project:null, loading:false, error:null, run:null, steps:[], findings:[], plan:null, planner:'deterministic', goal:"Users must not be able to see each other's orders", running:false, selNode:null, done:null,
-  src:'sample', gh:'', scan:null, base:'http://localhost:8001', ua:{email:'alice@shoplite.test',password:'alice123'}, ub:{email:'bob@shoplite.test',password:'bob123'},
-  faults:null, verify:null, busy:{}, b:{op:null, actor:'user_a', pp:{}, q:{}, body:'', res:null, sending:false}, safety:null};
-const GOALS = [["G1","Users must not be able to see each other's orders"],["G2","Placing an order must reduce stock correctly"],["G3","All answers must follow the API description"]];
-const FAULTS = {F1:['broken_object_level_authorization','Any user can read any order'],F2:['schema_violation','Order total sent as text'],F3:['state_inconsistency','Stock not reduced after an order'],F4:['contract_violation','Wrong success code (200, not 201)']};
+const S = {view:'overview', project:null, loading:false, error:null, run:null, steps:[], findings:[], plan:null, planner:'deterministic', goal:'', ranGoal:'', running:false, selNode:null, done:null,
+  src:'github', gh:'', scan:null, base:'', ua:{email:'',password:''}, ub:{email:'',password:''},
+  verify:null, busy:{}, b:{op:null, actor:'user_a', pp:{}, q:{}, body:'', res:null, sending:false}, safety:null};
+// Goal suggestions depend on what the connected API can actually be tested for.
+function goals(){
+  const g = S.project.graph, auth = id => ep(id).requires_auth && ep(id).method === 'GET';
+  const list = [];
+  if(g.edges.some(e => e.field.startsWith('id\u2192') && auth(e.target))) list.push("Users must not be able to see each other's data");
+  if(g.edges.some(e => e.rule)) list.push('Placing an order must reduce stock correctly');
+  list.push('All answers must follow the API description');
+  return list;
+}
 const FIXES = {
-  broken_object_level_authorization:'In get_order, refuse the request when the order belongs to another user (return 404).',
-  schema_violation:'Return total as a number (25.0), not a string ("25.00").',
-  state_inconsistency:'In create_order, subtract each item quantity from the product stock.',
-  contract_violation:'Return 201 Created from create_order, as the API description promises.',
+  broken_object_level_authorization:'Before returning a record, check that it belongs to the logged-in user; otherwise answer 403 or 404.',
+  schema_violation:'Return each field with the type the API description declares.',
+  state_inconsistency:'Update the stored value in the same operation that is meant to change it.',
+  contract_violation:'Return the success status code the API description declares.',
+  data_mismatch:'Check how this value is built and stored.',
   slow_response:'Find the slow part of this endpoint (database query or outside call) and speed it up.'};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -286,16 +306,15 @@ function journeyBar(){
   const btn = (label, action, secondary) => `<button type="button" class="btn small ${secondary?'secondary':''}" onclick="${action}">${label}</button>`;
   const to = (v, label, secondary) => btn(label + ' ' + icon('arrow'), `go('${v}')`, secondary);
   let text, buttons;
-  if(!S.project){ text = 'Start here: connect an API to test.'; buttons = btn(S.loading==='demo' ? 'Connecting' : 'Try the demo shop', 'startDemo()'); }
+  if(!S.project){ text = 'Start here: connect an API to test.'; buttons = S.view==='overview' ? '' : to('overview', 'Connect API'); }
   else if(S.running){ text = 'Test is running.'; buttons = S.view==='console' ? '' : to('console', 'Watch it'); }
   else if(S.findings.length && S.view!=='findings'){ text = `${S.findings.length} problem(s) found.`; buttons = to('findings', 'Review findings'); }
-  else if(S.findings.length){ text = 'Fix a problem and re-check it, or run another goal.'; buttons = to('console', 'Run another test'); }
+  else if(S.findings.length){ text = 'Fix a problem in your code and re-check it, or run another goal.'; buttons = to('console', 'Run another test'); }
   else if(S.view==='overview'){ text = 'API connected. See how it fits together, or start testing.'; buttons = to('map', 'View API map', true) + to('console', 'Run a test'); }
-  else if(S.view==='console'){ text = S.done && !S.done.error ? 'No problems found. Pick another goal to continue.' : 'Pick a goal, then press Run journey.'; buttons = ''; }
+  else if(S.view==='console'){ text = S.done && !S.done.error ? (S.done.status==='incomplete' ? 'The run stopped early. Run it again.' : 'No problems found. Pick another goal to continue.') : 'Pick a goal, then press Run journey.'; buttons = ''; }
   else { text = 'Next: run a test.'; buttons = to('console', 'Run a test'); }
   return `<span>${text}</span><div class="row">${buttons}</div>`;
 }
-async function startDemo(){ await loadDemo(); go('overview'); }
 
 async function api(url, opts={}){
   const r = await fetch(url, opts);
@@ -309,7 +328,7 @@ const post = (url, body) => api(url, {method:'POST', headers:{'Content-Type':'ap
 // ---------- import ----------
 async function doScan(){
   S.loading = 'scan'; S.error = null; S.scan = null; render();
-  try { S.scan = S.src === 'sample' ? await post('/api/scans', {sample:true}) : await post('/api/scans', {github_url:S.gh}); }
+  try { S.scan = await post('/api/scans', {github_url:S.gh}); }
   catch(e){ S.error = e.message; }
   S.loading = false; render();
 }
@@ -326,30 +345,15 @@ async function connect(){
   catch(e){ S.error = e.message; }
   S.loading = false; render();
 }
-async function loadDemo(){
-  S.loading = 'demo'; S.error = null; render();
-  try { await setProject(await api('/api/projects/demo', {method:'POST'})); }
-  catch(e){ S.error = e.message; }
-  S.loading = false; render();
-}
 async function setProject(p){
-  Object.assign(S, {project:p, steps:[], findings:[], plan:null, done:null, verify:null, safety:null, faults:null});
+  Object.assign(S, {project:p, selNode:null, steps:[], findings:[], plan:null, done:null, verify:null, safety:null, goal:''});
   S.b = {op:p.endpoints[0].operation_id, actor:'user_a', pp:{}, q:{}, body:'', res:null, sending:false}; prefillBody();
-  if(p.fault_switches) S.faults = (await api(`/api/projects/${p.id}/faults`)).faults;
 }
-
-// ---------- bug switches ----------
-async function setFaults(list){
-  try { S.faults = (await post(`/api/projects/${S.project.id}/faults`, {faults:list})).faults; }
-  catch(e){ S.error = `Could not change the bug switches: ${e.message}`; }
-  render();
-}
-function toggleFault(f){ setFaults(S.faults.includes(f) ? S.faults.filter(x => x!==f) : [...S.faults, f]); }
 
 // ---------- runs ----------
 function startRun(){
   if(!S.project || !S.goal.trim()) return;
-  S.steps = []; S.findings = []; S.plan = null; S.running = true; S.done = null; render();
+  S.ranGoal = S.goal; S.steps = []; S.findings = []; S.plan = null; S.running = true; S.done = null; render();
   post('/api/runs', {project_id:S.project.id, goal:S.goal, planner:S.planner}).then(({run_id}) => {
     S.run = run_id;
     const es = new EventSource(`/api/runs/${run_id}/events`);
@@ -359,7 +363,7 @@ function startRun(){
     es.addEventListener('finding.created', e => { S.findings.push(JSON.parse(e.data)); render(); });
     es.addEventListener('run.completed', e => {
       S.done = JSON.parse(e.data); S.running = false; es.close();
-      if(S.verify) S.verify.ok = !S.findings.some(f => f.category === S.verify.category);
+      if(S.verify) S.verify.ok = S.done.error || S.done.status==='incomplete' ? false : !S.findings.some(f => f.category === S.verify.category);
       render(); });
     es.onerror = () => { S.running = false; S.done = S.done || {error:'Lost the live connection to the server. Check that SentinelAPI is still running, then run again.'}; es.close(); render(); };
   }).catch(e => { S.running = false; S.done = {error:e.message}; render(); });
@@ -372,11 +376,10 @@ async function confirmFinding(i){
   catch(e){ S.findings[i].error = e.message; }
   delete S.busy[i]; render();
 }
-async function fixFinding(i){
-  const f = S.findings[i], code = Object.keys(FAULTS).find(k => FAULTS[k][0] === f.category);
-  await setFaults(S.faults.filter(x => x !== code));
-  S.verify = {title:f.title, category:f.category, fault:code, ok:null};
-  go('console'); startRun();
+function recheck(i){
+  const f = S.findings[i];
+  S.verify = {title:f.title, category:f.category, ok:null};
+  S.goal = S.ranGoal; go('console'); startRun();
 }
 
 // ---------- request builder ----------
@@ -417,7 +420,7 @@ function openStep(i){
 const checkRow = c => `<div class="row mono" style="font-size:13px;margin:6px 0;gap:8px"><span class="result ${c.passed?'PASS':'FAIL'}">${esc(c.kind)}</span><span class="muted">expected</span> ${esc(c.expected)} <span class="muted">got</span> <span class="${c.passed?'':'bad'}">${esc(c.actual)}</span></div>`;
 
 function head(title, text){ return `<div class="page-head"><h1>${title}</h1><p>${text}</p></div>`; }
-function needProject(){ return `<div class="panel empty"><h3>No project connected</h3>Try the bundled demo shop, or import your own project.<br><button class="btn" type="button" onclick="startDemo()">Try the demo shop ${icon('arrow')}</button> <button class="btn secondary" type="button" onclick="go('overview')">Import a project</button></div>`; }
+function needProject(){ return `<div class="panel empty"><h3>No project connected</h3>Import your code and connect your running API first.<br><button class="btn" type="button" onclick="go('overview')">Connect API ${icon('arrow')}</button></div>`; }
 const errBox = () => S.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow">${esc(S.error)}</div></div>` : '';
 
 const V = {
@@ -426,8 +429,8 @@ overview(){
 },
 map(){
   if(!S.project) return head('API map', 'How endpoints feed values to each other.') + needProject();
-  return head('API map', 'Links found automatically from the API description. Each arrow names the value one endpoint gives the next. Select a node for details.') +
-  `<div class="panel" id="map">${drawMap()}<div class="legend"><span><i></i>Data link</span><span><i class="rule"></i>Business rule</span><span><i class="p"></i>Passed</span><span><i class="f"></i>Failed</span></div>${nodeSide()}</div>`;
+  return head('API map', 'An arrow means one endpoint gives a value the next one needs. Select a box to see which values.') +
+  `<div class="mapwrap"><div class="panel mapbox">${drawMap()}<div class="legend"><span><i></i>Data link</span><span><i class="rule"></i>Business rule</span><span><b class="ok">&#10003;</b>Passed</span><span><b class="bad">&#10005;</b>Failed</span></div></div>${nodeSide()}</div>`;
 },
 console(){
   if(!S.project) return head('Run test', 'Describe what must be true; the agent plans and runs it.') + needProject();
@@ -435,14 +438,15 @@ console(){
   return head('Run test', 'Write a goal in plain language. The agent plans a journey, a checker verifies the plan, then it runs against the live API.') + verifyBanner() +
   `<div class="panel" style="margin-bottom:16px">
     <label class="f" for="goal">Goal</label>
-    <textarea id="goal" rows="2" placeholder="Users must not be able to see each other's orders" oninput="S.goal=this.value;$('#run').disabled=S.running||!this.value.trim()">${esc(S.goal)}</textarea>
-    <div class="choices">${GOALS.map(([k,g]) => `<button type="button" class="choice" aria-pressed="${S.goal===g}" onclick="S.goal=${A(g)};render()"><b>${k}</b>${esc(g)}</button>`).join('')}</div>
+    <textarea id="goal" rows="2" placeholder="What must always be true? For example: users cannot see each other's data" oninput="S.goal=this.value;$('#run').disabled=S.running||!this.value.trim()">${esc(S.goal)}</textarea>
+    <div class="choices">${goals().map(g => `<button type="button" class="choice" aria-pressed="${S.goal===g}" onclick="S.goal=${A(g)};render()">${esc(g)}</button>`).join('')}</div>
     <div class="row between"><div class="segmented" role="group" aria-label="Planner">
       <button type="button" aria-pressed="${S.planner==='llm'}" onclick="S.planner='llm';render()">${icon('sparkle')}AI planner (Gemini)</button>
       <button type="button" aria-pressed="${S.planner==='deterministic'}" onclick="S.planner='deterministic';render()">${icon('rules')}Rule-based</button></div>
     <button class="btn" id="run" type="button" onclick="startRun()" ${S.running||!S.goal.trim()?'disabled':''}>${S.running?spin+' Running':icon('play')+' Run journey'}</button></div>
   </div>
   ${S.done && S.done.error ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow"><b>The run stopped.</b> ${esc(S.done.error)}</div></div>` : ''}
+  ${S.done && S.done.status==='incomplete' ? `<div class="notice error" role="alert">${icon('alert')}<div class="grow"><b>Incomplete run.</b> It stopped before the last step, so this is not a pass.</div></div>` : ''}
   ${pl ? `<div class="panel flush">
     <div class="row between" style="padding:16px 20px">
       <div class="row"><h2>Verified plan</h2><span class="tag">${pl.planner==='llm' ? icon('sparkle')+'Planned by AI' : icon('rules')+'Planned by rules'+(pl.fallback?' (AI fallback)':'')}</span><span class="tag">${pl.steps.length} steps</span><span class="tag">${pl.users.map(esc).join(', ')}</span></div>
@@ -462,7 +466,7 @@ builder(){
   `<div class="panel" style="margin-bottom:16px">
     <div class="cols-2"><div><label class="f" for="b-op">Endpoint</label><select id="b-op" onchange="S.b.op=this.value;prefillBody();render()">${S.project.endpoints.map(x => `<option value="${esc(x.operation_id)}" ${x.operation_id===S.b.op?'selected':''}>${x.method}  ${esc(x.path)}  (${esc(x.operation_id)})</option>`).join('')}</select></div>
     <div><label class="f" for="b-actor">Send as</label>${e.requires_auth ? `<select id="b-actor" onchange="S.b.actor=this.value">${Object.entries({user_a:S.ua.email,user_b:S.ub.email}).map(([k,v]) => `<option value="${k}" ${S.b.actor===k?'selected':''}>${k} (${esc(v)})</option>`).join('')}</select>` : `<input id="b-actor" type="text" disabled value="No login needed (public endpoint)">`}</div></div>
-    ${e.path_params.length || e.query_params.length ? `<div class="cols-3" style="margin-top:14px">${e.path_params.map(n => `<div><label class="f" for="pp-${esc(n)}">Path: ${esc(n)}</label><input id="pp-${esc(n)}" type="text" value="${esc(S.b.pp[n]||'')}" placeholder="1" oninput="S.b.pp[${A(n)}]=this.value"></div>`).join('')}${e.query_params.map(n => `<div><label class="f" for="q-${esc(n)}">Query: ${esc(n)}</label><input id="q-${esc(n)}" type="text" value="${esc(S.b.q[n]||'')}" oninput="S.b.q[${A(n)}]=this.value"></div>`).join('')}</div>` : ''}
+    ${e.path_params.length || e.query_params.length ? `<div class="cols-3" style="margin-top:14px">${e.path_params.map(n => `<div><label class="f" for="pp-${esc(n)}">Path: ${esc(n)}</label><input id="pp-${esc(n)}" type="text" value="${esc(S.b.pp[n]||'')}" placeholder="value" oninput="S.b.pp[${A(n)}]=this.value"></div>`).join('')}${e.query_params.map(n => `<div><label class="f" for="q-${esc(n)}">Query: ${esc(n)}</label><input id="q-${esc(n)}" type="text" value="${esc(S.b.q[n]||'')}" oninput="S.b.q[${A(n)}]=this.value"></div>`).join('')}</div>` : ''}
     ${S.b.body || e.body_schema || e.operation_id==='login' ? `<div style="margin-top:14px"><label class="f" for="b-body">JSON body</label><textarea id="b-body" class="code" rows="5" spellcheck="false" oninput="S.b.body=this.value">${esc(S.b.body)}</textarea></div>` : ''}
     <div class="row between" style="margin-top:16px"><div class="row"><span class="verb ${e.method}">${e.method}</span><span class="mono muted">${esc(S.project.base_url)}${esc(e.path)}</span></div>
     <button class="btn" type="button" onclick="sendReq()" ${S.b.sending?'disabled':''}>${S.b.sending?spin+' Sending':icon('send')+' Send request'}</button></div>
@@ -475,7 +479,7 @@ builder(){
 },
 findings(){
   const h = head('Findings', 'Problems confirmed by fixed checks, each with the exact steps to reproduce it.') + verifyBanner();
-  if(!S.findings.length) return h + `<div class="panel empty"><h3>${S.running?'Run in progress':'No findings yet'}</h3>${S.done && !S.done.error?'The last run found no problems.':'Run a goal from the Run test screen.'}${S.done || S.running?'':`<br><button class="btn" type="button" onclick="go('console')">Run a test ${icon('arrow')}</button>`}</div>`;
+  if(!S.findings.length) return h + `<div class="panel empty"><h3>${S.running?'Run in progress':'No findings yet'}</h3>${S.done && !S.done.error && S.done.status!=='incomplete'?'The last run found no problems.':'Run a goal from the Run test screen.'}${S.done || S.running?'':`<br><button class="btn" type="button" onclick="go('console')">Run a test ${icon('arrow')}</button>`}</div>`;
   const order = {critical:0, high:1, medium:2};
   return h + '<div class="stack">' + S.findings.map((f,i) => [f,i]).sort((a,b) => order[a[0].severity]-order[b[0].severity]).map(([f,i]) => { const c = f.confirmed;
     return `<article class="panel finding">
@@ -488,7 +492,7 @@ findings(){
     <div class="explain"><p>${esc(f.summary)}</p><p class="muted"><b style="color:var(--text);font-weight:600">Suggested fix.</b> ${esc(FIXES[f.category]||'')}</p></div>
     ${f.error ? `<div class="notice error" role="alert" style="margin:12px 0 0">${icon('alert')}<div class="grow">${esc(f.error)}</div></div>` : ''}
     <div class="actions">
-      ${S.project.fault_switches && Object.values(FAULTS).some(x => x[0]===f.category) ? `<button class="btn" type="button" onclick="fixFinding(${i})" ${S.running?'disabled':''}>${icon('wrench')} Apply fix and re-check</button>` : ''}
+      <button class="btn" type="button" onclick="recheck(${i})" ${S.running?'disabled':''}>${icon('play')} I fixed it, re-check</button>
       <button class="btn secondary" type="button" onclick="confirmFinding(${i})" ${S.busy[i]?'disabled':''}>${S.busy[i]?spin+' Repeating':icon('repeat')+' Repeat and shrink'}</button>
       <a class="btn secondary" href="/api/runs/${S.run}/findings/${i}/test.py" download>${icon('download')} Download as pytest</a>
     </div>
@@ -506,22 +510,21 @@ safety(){
 }};
 
 function importFlow(){
-  const s = S.scan, srcs = [['sample','box','Sample repo'],['github','github','GitHub link'],['zip','import','Upload .zip']];
-  return `<div class="progress"><div class="${s?'done':'now'}"><b>${s?icon('check'):''}Import code</b>GitHub, .zip or sample</div><div class="${s?'now':''}"><b>Connect running API</b>Address and test users</div><div><b>Test</b>Journeys, requests, findings</div></div>
+  const s = S.scan, srcs = [['github','github','GitHub link'],['zip','import','Upload .zip']];
+  return `<div class="progress"><div class="${s?'done':'now'}"><b>${s?icon('check'):''}Import code</b>GitHub or .zip</div><div class="${s?'now':''}"><b>Connect running API</b>Address and test users</div><div><b>Test</b>Journeys, requests, findings</div></div>
   <div class="panel" style="margin-bottom:16px">
     <div class="segmented" role="group" aria-label="Source" style="margin-bottom:18px">${srcs.map(([k,ic,l]) => `<button type="button" aria-pressed="${S.src===k}" onclick="S.src='${k}';render()">${icon(ic)}${l}</button>`).join('')}</div>
     ${S.src==='github' ? `<label class="f" for="gh">Public GitHub repository</label><div class="row" style="flex-wrap:nowrap"><input id="gh" type="url" placeholder="https://github.com/owner/repo" value="${esc(S.gh)}" oninput="S.gh=this.value;$('#scan').disabled=!this.value.trim()"><button class="btn" id="scan" type="button" onclick="doScan()" ${S.loading||!S.gh.trim()?'disabled':''}>${S.loading==='scan'?spin+' Scanning':'Scan repo'}</button></div><p class="hint">The code is read, never run. Private repos are not supported.</p>`
-    : S.src==='zip' ? `<button type="button" class="drop" onclick="$('#zipfile').click()" ${S.loading?'disabled':''}>${S.loading==='scan'?spin+' Scanning':`<b>Choose a .zip of your project</b>FastAPI, Flask and Express route code, or an openapi.json file. Up to 30 MB.`}</button>`
-    : `<div class="row between"><div><h3>ShopLite source code</h3><p class="muted" style="margin:4px 0 0;font-size:14px">A small FastAPI shop bundled with SentinelAPI, with four bugs planted on purpose.</p></div><button class="btn secondary" type="button" onclick="doScan()" ${S.loading?'disabled':''}>${S.loading==='scan'?spin+' Scanning':'Scan sample repo'}</button></div>`}
+    : `<button type="button" class="drop" onclick="$('#zipfile').click()" ${S.loading?'disabled':''}>${S.loading==='scan'?spin+' Scanning':`<b>Choose a .zip of your project</b>FastAPI, Flask and Express route code, or an openapi.json file. Up to 30 MB.`}</button>`}
   </div>
   ${s ? `<div class="stats"><div><div class="stat-k">Files read</div><div class="stat-v">${s.files_scanned}</div></div><div><div class="stat-k">Routes in code</div><div class="stat-v">${s.routes.length}</div></div><div><div class="stat-k">Framework</div><div class="stat-v small">${esc(s.frameworks.join(', ')||'Unknown')}</div></div><div><div class="stat-k">OpenAPI file</div><div class="stat-v small">${esc(s.spec_file||'Read from server')}</div></div></div>
   <div class="split"><div class="panel flush"><div class="panel-head"><div><h2>Routes found in the code</h2><p>${esc(s.source)}</p></div></div><div class="scroll" style="margin-top:12px"><table><thead><tr><th>Method</th><th>Path</th><th>Where</th></tr></thead><tbody>${s.routes.map(r => `<tr><td><span class="verb ${r.method}">${r.method}</span></td><td class="mono">${esc(r.path)}</td><td class="mono muted" style="font-size:12px">${esc(r.file)}:${r.line}</td></tr>`).join('')}</tbody></table></div></div>
-  <div class="panel"><h2>Connect to the running API</h2><p class="muted" style="font-size:14px;margin:4px 0 16px">SentinelAPI reads the live API description and tests it with two test users.</p>
-    <div class="field"><label class="f" for="base">API address</label><input id="base" type="url" value="${esc(S.base)}" oninput="S.base=this.value"></div>
-    <div class="cols-2 field"><div><label class="f" for="ua">Test user A</label><input id="ua" type="email" autocomplete="off" value="${esc(S.ua.email)}" oninput="S.ua.email=this.value"><input aria-label="Test user A password" type="password" autocomplete="off" style="margin-top:6px" value="${esc(S.ua.password)}" oninput="S.ua.password=this.value"></div>
-    <div><label class="f" for="ub">Test user B</label><input id="ub" type="email" autocomplete="off" value="${esc(S.ub.email)}" oninput="S.ub.email=this.value"><input aria-label="Test user B password" type="password" autocomplete="off" style="margin-top:6px" value="${esc(S.ub.password)}" oninput="S.ub.password=this.value"></div></div>
+  <div class="panel"><h2>Connect to the running API</h2><p class="muted" style="font-size:14px;margin:4px 0 16px">SentinelAPI reads the live API description and tests it with two test users. Use test accounts that already exist, and an endpoint named <b>login</b> that returns a token.</p>
+    <div class="field"><label class="f" for="base">API address</label><input id="base" type="url" placeholder="http://localhost:3000" value="${esc(S.base)}" oninput="S.base=this.value"></div>
+    <div class="cols-2 field"><div><label class="f" for="ua">Test user A (email, password)</label><input id="ua" type="email" autocomplete="off" value="${esc(S.ua.email)}" oninput="S.ua.email=this.value"><input aria-label="Test user A password" type="password" autocomplete="off" style="margin-top:6px" value="${esc(S.ua.password)}" oninput="S.ua.password=this.value"></div>
+    <div><label class="f" for="ub">Test user B (email, password)</label><input id="ub" type="email" autocomplete="off" value="${esc(S.ub.email)}" oninput="S.ub.email=this.value"><input aria-label="Test user B password" type="password" autocomplete="off" style="margin-top:6px" value="${esc(S.ub.password)}" oninput="S.ub.password=this.value"></div></div>
     <button class="btn wide" type="button" style="margin-top:18px" onclick="connect()" ${S.loading?'disabled':''}>${S.loading==='connect'?spin+' Connecting':'Connect and compare '+icon('arrow')}</button></div></div>` :
-  `<p class="muted" style="font-size:14px">New here? Use <b>Try the demo shop</b> below, or import your own code above.</p>`}`;
+  ''}`;
 }
 
 function projectOverview(p){
@@ -540,8 +543,6 @@ function projectOverview(p){
     <div class="box" style="${cmp.undocumented.length?'border-color:var(--line-strong)':''}"><div class="big">${cmp.undocumented.length}</div><div class="muted" style="font-size:14px">hidden: in the code but not documented</div><div class="list">${cmp.undocumented.map(r => `<div class="mono" style="font-size:12px"><span class="verb ${r.method}">${r.method}</span> ${esc(r.path)} <span class="muted">${esc(r.file)}:${r.line}</span></div>`).join('')}</div></div>
     <div class="box"><div class="big">${cmp.not_in_code.length}</div><div class="muted" style="font-size:14px">documented but missing from the code</div><div class="list">${cmp.not_in_code.map(r => `<div class="mono" style="font-size:12px">${r.method} ${esc(r.path)}</div>`).join('')}</div></div></div>
     ${cmp.undocumented.length ? `<div class="notice" style="margin:14px 0 0">${icon('info')}<div class="grow">Hidden routes are often debug or admin doors left open. Anyone testing from the documentation alone would never know they exist.</div></div>` : ''}</div>` : ''}
-  ${p.fault_switches && S.faults ? `<div class="panel" style="margin-bottom:16px"><div class="panel-head"><div><h2>Bug switches</h2><p>Turn ShopLite's planted bugs on or off, then run a goal to watch SentinelAPI catch them, or prove they are gone.</p></div><div class="row"><button class="btn secondary small" type="button" onclick="setFaults([])">All off</button><button class="btn secondary small" type="button" onclick="setFaults(['F1','F2','F3','F4'])">All on</button></div></div>
-    <div class="cols-2">${Object.entries(FAULTS).map(([k,[,label]]) => `<label class="switch-row"><span><b>${k}</b>${esc(label)}</span><input class="switch" type="checkbox" role="switch" ${S.faults.includes(k)?'checked':''} onchange="toggleFault('${k}')"></label>`).join('')}</div></div>` : ''}
   <div class="panel flush"><div class="panel-head"><h2>Endpoint inventory</h2></div>
   <table style="margin-top:12px"><thead><tr><th>Method</th><th>Path</th><th>Operation</th><th>Login</th>${cmp?'<th>In the code</th>':''}</tr></thead><tbody>${p.endpoints.map(e => `<tr><td><span class="verb ${e.method}">${e.method}</span></td><td class="mono">${esc(e.path)}</td><td class="mono muted">${esc(e.operation_id)}</td><td>${e.requires_auth ? '<span class="tag">Bearer token</span>' : '<span class="muted" style="font-size:13px">Public</span>'}</td>${cmp?`<td class="mono muted" style="font-size:12px">${esc(where[e.operation_id]||'–')}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
 }
@@ -555,43 +556,74 @@ function checkerLine(pl){
 }
 function verifyBanner(){
   const v = S.verify; if(!v) return '';
-  if(v.ok === null) return `<div class="notice" role="status">${spin}<div class="grow">Fix applied: bug ${v.fault} is switched off. Replaying the same journey to prove “${esc(v.title)}” is gone.</div></div>`;
-  return v.ok ? `<div class="notice success" role="status">${icon('check')}<div class="grow"><b>Fix verified.</b> “${esc(v.title)}” no longer happens. The same journey was replayed and the rule now passes.</div><button class="btn secondary small" type="button" onclick="S.verify=null;render()">Dismiss</button></div>`
-    : `<div class="notice error" role="alert">${icon('x')}<div class="grow"><b>Fix not verified.</b> “${esc(v.title)}” still happens after the change.</div><button class="btn secondary small" type="button" onclick="S.verify=null;render()">Dismiss</button></div>`;
+  if(v.ok === null) return `<div class="notice" role="status">${spin}<div class="grow">Running the same goal again to check that “${esc(v.title)}” is gone.</div></div>`;
+  return v.ok ? `<div class="notice success" role="status">${icon('check')}<div class="grow"><b>Fix verified.</b> “${esc(v.title)}” no longer happens. The same goal was run again and the check now passes.</div><button class="btn secondary small" type="button" onclick="S.verify=null;render()">Dismiss</button></div>`
+    : `<div class="notice error" role="alert">${icon('x')}<div class="grow"><b>Fix not verified.</b> “${esc(v.title)}” still happens, or the run could not finish.</div><button class="btn secondary small" type="button" onclick="S.verify=null;render()">Dismiss</button></div>`;
 }
 
+const NW = 196, NH = 50, ROW = 104, MAPW = 760;
+// Rows follow dependency depth; inside a row, boxes sit near the boxes that feed them, so fewer lines cross.
 function layout(){
-  const g = S.project.graph, ids = g.nodes.map(n => n.id), lvl = {};
+  const g = S.project.graph, ids = g.nodes.map(n => n.id), data = g.edges.filter(e => !e.rule), lvl = {};
   ids.forEach(id => lvl[id] = 0);
-  for(let k=0;k<ids.length;k++) g.edges.filter(e => !e.rule).forEach(e => lvl[e.target] = Math.max(lvl[e.target], lvl[e.source]+1));
-  const rows = {}; ids.forEach(id => (rows[lvl[id]] ||= []).push(id));
-  const pos = {}, W = 1060;
-  Object.entries(rows).forEach(([l, r]) => r.forEach((id, i) => pos[id] = {x: (W/(r.length+1))*(i+1), y: 60 + l*130}));
+  for(let k=0;k<ids.length;k++) data.forEach(e => lvl[e.target] = Math.max(lvl[e.target], lvl[e.source]+1));
+  const rows = []; ids.forEach(id => (rows[lvl[id]] ||= []).push(id));
+  const pos = {};
+  rows.forEach((row, l) => {
+    const pull = id => { const from = data.filter(e => e.target===id && pos[e.source]); return from.length ? from.reduce((s,e) => s + pos[e.source].x, 0)/from.length : ids.indexOf(id); };
+    if(l) row.sort((a,b) => pull(a)-pull(b));
+    const gap = MAPW/Math.max(row.length, 3), left = (MAPW - gap*row.length)/2;
+    row.forEach((id,i) => pos[id] = {x: left + gap*(i+.5), y: 36 + l*ROW});
+  });
   return pos;
 }
 function status(op){ const ss = S.steps.filter(s => s.operation_id===op); if(!ss.length) return ''; return ss.some(s => s.result==='FAIL') ? 'fail' : 'pass'; }
-function selectNode(id){ S.selNode = id; render(); const n = document.querySelector(`[data-node="${CSS.escape(id)}"]`); if(n) n.focus(); }
+function selectNode(id){ S.selNode = S.selNode === id ? null : id; render(); const n = id && document.querySelector(`[data-node="${CSS.escape(id)}"]`); if(n) n.focus({preventScroll:true}); }
+function curve(e, pos){
+  const a = pos[e.source], b = pos[e.target];
+  if(b.y <= a.y){ // goes back up (the stock rule): route it round the right side
+    const x1 = a.x+NW/2, x2 = b.x+NW/2+5, out = Math.min(MAPW-12, Math.max(x1,x2)+90);
+    return [[x1,a.y],[out,a.y],[out,b.y],[x2,b.y]];
+  }
+  const y1 = a.y+NH/2, y2 = b.y-NH/2-5, my = (y1+y2)/2;
+  const others = Object.keys(pos).filter(id => id!==e.source && id!==e.target).map(id => pos[id]);
+  const clear = c => [...Array(41).keys()].every(i => !inBox(at(c, i/40), others, 6));
+  for(const dx of [0,-110,110,-170,170,-240,240]){
+    const c = [[a.x,y1],[a.x+dx,my],[b.x+dx,my],[b.x,y2]];
+    if(clear(c)) return c;
+  }
+  return [[a.x,y1],[a.x,my],[b.x,my],[b.x,y2]];
+}
+const inBox = ([x,y], boxes, pad) => boxes.some(p => Math.abs(x-p.x) < NW/2+pad && Math.abs(y-p.y) < NH/2+pad);
+const at = (c, t) => [0,1].map(i => (1-t)**3*c[0][i] + 3*(1-t)**2*t*c[1][i] + 3*(1-t)*t*t*c[2][i] + t**3*c[3][i]);
 function drawMap(){
-  const g = S.project.graph, pos = layout(), nw = 150, nh = 46;
-  const edges = g.edges.map(e => { const a = pos[e.source], b = pos[e.target];
-    const x1=a.x, y1=a.y+nh/2, x2=b.x, y2=b.y-nh/2-4, my=(y1+y2)/2;
-    const d = e.rule ? `M${x1+nw/2},${a.y} C${x1+nw/2+160},${a.y} ${x2+nw/2+160},${b.y} ${x2+nw/2+4},${b.y}` : `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`;
-    const lx = e.rule ? Math.max(x1,x2)+nw/2+110 : (x1+x2)/2, ly = e.rule ? (a.y+b.y)/2 : my;
-    return `<path class="edge ${e.rule?'rule':''}" d="${d}" marker-end="url(#ar${e.rule?'r':''})"/><text class="elabel" x="${lx}" y="${ly-4}" text-anchor="middle">${esc(e.field)} · ${e.confidence}</text>`; }).join('');
-  const nodes = g.nodes.map(n => { const p = pos[n.id];
-    return `<g class="node ${status(n.id)} ${S.selNode===n.id?'sel':''}" data-node="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.id)}, ${n.method} ${esc(n.path)}" onclick="selectNode(${A(n.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectNode(${A(n.id)})}" transform="translate(${p.x-nw/2},${p.y-nh/2})"><rect width="${nw}" height="${nh}" rx="6"/><text x="12" y="20">${esc(n.id)}</text><text class="p" x="12" y="36">${n.method} ${esc(n.path)}</text></g>`; }).join('');
-  const H = Math.max(...Object.values(pos).map(p => p.y)) + 80;
-  return `<svg viewBox="0 0 1100 ${H}" width="100%" height="100%" role="group" aria-label="Dependency graph"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4a4a4a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#a3a3a3"/></marker></defs>${edges}${nodes}</svg>`;
+  const g = S.project.graph, pos = layout(), sel = S.selNode;
+  const near = new Set([sel]); g.edges.forEach(e => { if(e.source===sel) near.add(e.target); if(e.target===sel) near.add(e.source); });
+  const labels = [], used = [];
+  const edges = g.edges.map(e => {
+    const c = curve(e, pos), hot = sel && (e.source===sel || e.target===sel);
+    // the value's name sits near the other box, so names for one selection do not pile up
+    if(hot){ const tries = [.7,.6,.8,.5,.4,.3,.2,.88];
+      const [x,y] = at(c, (e.source===sel ? tries : tries.map(t => 1-t)).find(t => { const q = at(c,t); return !inBox(q, Object.values(pos), 8) && !used.some(u => Math.abs(u[0]-q[0])<90 && Math.abs(u[1]-q[1])<16); }) ?? .5); used.push([x,y]); labels.push(`<text class="elabel" x="${x}" y="${y}" text-anchor="middle">${esc(e.field)} \u00b7 ${e.confidence}</text>`); }
+    return `<path class="edge ${e.rule?'rule':''} ${sel?(hot?'hot':'dim'):''}" d="M${c[0]} C${c[1]} ${c[2]} ${c[3]}" marker-end="url(#${hot?'arh':'ar'})"/>`; }).join('');
+  const nodes = g.nodes.map(n => { const p = pos[n.id], st = status(n.id);
+    const mark = st==='pass' ? `<path class="mark" d="M${NW-22} 15l4 4 7-8"/>` : st==='fail' ? `<path class="mark" d="M${NW-21} 11l9 9M${NW-12} 11l-9 9"/>` : '';
+    return `<g class="node ${st} ${sel===n.id?'sel':''} ${sel && !near.has(n.id)?'dim':''}" data-node="${esc(n.id)}" tabindex="0" role="button" aria-pressed="${sel===n.id}" aria-label="${esc(n.id)}, ${n.method} ${esc(n.path)}${st?', '+st+'ed':''}" onclick="selectNode(${A(n.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectNode(${A(n.id)})}else if(event.key==='Escape'){selectNode(null)}" transform="translate(${p.x-NW/2},${p.y-NH/2})"><rect width="${NW}" height="${NH}" rx="8"/><text x="12" y="21">${esc(n.id)}</text><text class="p" x="12" y="39">${n.method} ${esc(n.path)}</text>${mark}</g>`; }).join('');
+  const H = Math.max(...Object.values(pos).map(p => p.y)) + 40;
+  const arrow = (id, fill) => `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="${fill}"/></marker>`;
+  return `<svg viewBox="0 0 ${MAPW} ${H}" role="group" aria-label="Dependency graph"><defs>${arrow('ar','#5c5c5c')}${arrow('arh','#ff6b1a')}</defs>${edges}${nodes}${labels.join('')}</svg>`;
 }
 function nodeSide(){
-  if(!S.selNode) return `<div class="side panel muted">Select a node to see what it needs and what it gives.</div>`;
-  const e = ep(S.selNode), g = S.project.graph;
-  const ins = g.edges.filter(x => x.target===S.selNode), outs = g.edges.filter(x => x.source===S.selNode), st = status(S.selNode);
-  return `<div class="side panel"><div class="row between"><b class="mono">${esc(e.operation_id)}</b>${st?`<span class="result ${st==='fail'?'FAIL':'PASS'}">${st==='fail'?'FAIL':'PASS'}</span>`:''}</div>
+  const g = S.project.graph;
+  if(!S.selNode) return `<div class="side panel"><h2>${g.nodes.length} endpoints, ${g.edges.length} links</h2><p class="muted" style="margin:8px 0 0">Select a box to see what it needs and what it gives. Start with <b style="color:var(--text)">login</b>: most others depend on it.</p></div>`;
+  const e = ep(S.selNode), st = status(S.selNode);
+  const rows = (list, key, none) => list.map(x => `<button type="button" class="link-row" onclick="selectNode(${A(x[key])})"><span>${esc(x[key])}</span><span>${esc(x.field)}</span></button>`).join('') || `<div class="muted">${none}</div>`;
+  return `<div class="side panel"><div class="row between"><h2 class="mono" style="font-size:15px">${esc(e.operation_id)}</h2>${st?`<span class="result ${st==='fail'?'FAIL':'PASS'}">${st.toUpperCase()}</span>`:''}</div>
   <div class="row" style="margin:10px 0"><span class="verb ${e.method}">${e.method}</span><span class="mono">${esc(e.path)}</span></div>
-  <div class="muted">Login: ${e.requires_auth?'Bearer token':'none'} · success: ${Object.keys(e.responses).filter(c=>c<300).join(', ')}</div>
-  <h3 style="margin-top:14px">Needs</h3><div class="mono" style="font-size:12px;margin-top:4px">${ins.map(x=>`${esc(x.source)} → ${esc(x.field)}`).join('<br>')||'<span class="muted">nothing</span>'}</div>
-  <h3 style="margin-top:12px">Gives</h3><div class="mono" style="font-size:12px;margin-top:4px">${outs.map(x=>`${esc(x.field)} → ${esc(x.target)}`).join('<br>')||'<span class="muted">nothing</span>'}</div></div>`;
+  <div class="muted">${e.requires_auth?'Needs login':'No login needed'} \u00b7 success code ${Object.keys(e.responses).filter(c=>c<300).join(', ')}</div>
+  <h3 style="margin:16px 0 6px">Needs from</h3>${rows(g.edges.filter(x => x.target===S.selNode), 'source', 'Nothing')}
+  <h3 style="margin:16px 0 6px">Gives to</h3>${rows(g.edges.filter(x => x.source===S.selNode), 'target', 'Nothing')}
+  <button type="button" class="btn secondary small wide" style="margin-top:16px" onclick="selectNode(null)">Clear selection</button></div>`;
 }
 
 function render(){

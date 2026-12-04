@@ -3,6 +3,7 @@
     sentinel scan <folder | file.zip | GitHub link> [--base URL]
     sentinel run  --goal "..." [--config sentinel.json] [--planner rules|ai] [--fail-on high]
     sentinel check [--config sentinel.json] [--report out/]     # every saved goal; the release gate
+    sentinel compare [--config sentinel.json]                   # against two simpler testers
 
 Exit codes: 0 = passed, 1 = problems at or above --fail-on, 2 = SentinelAPI itself could not run.
 """
@@ -19,7 +20,8 @@ from pathlib import Path
 
 import httpx
 
-from engine.ai_planner import PlannerError, ai_plan, check_plan
+from engine.ai_planner import PlannerError, ai_plan, check_plan, explain
+from engine.baselines import one_at_a_time, plain_agent
 from engine.core import load_spec, plan, run_journey
 from engine.repo_scan import RepoError, compare, download_github, read_folder, read_zip, scan
 
@@ -61,7 +63,7 @@ def load_config(path: str | None) -> dict:
         cfg = json.loads(p.read_text("utf-8"))
     except ValueError as e:
         raise UsageError(f"Config file {p} is not valid JSON: {e}") from e
-    unknown = set(cfg) - {"base_url", "users", "reset_path", "planner", "fail_on", "goals"}
+    unknown = set(cfg) - {"base_url", "users", "reset_path", "planner", "fail_on", "goals", "sandbox"}
     if unknown:
         raise UsageError(f"Config file {p} has unknown keys {sorted(unknown)}.")
     return cfg
@@ -74,6 +76,7 @@ def settings(args, cfg: dict) -> dict:
         "reset_path": cfg.get("reset_path"),
         "planner": args.planner or cfg.get("planner", "rules"),
         "fail_on": args.fail_on or cfg.get("fail_on", "high"),
+        "sandbox": bool(args.sandbox or cfg.get("sandbox", False)),
     }
     if not s["base_url"]:
         raise UsageError("No API address. Pass --base http://host:port or set base_url in sentinel.json.")
@@ -117,7 +120,7 @@ async def run_goal(goal: str, s: dict, endpoints: list[dict], quiet: bool = Fals
             journey = plan(goal, endpoints)
     else:
         journey = plan(goal, endpoints)
-    errors = check_plan(journey, endpoints, actors)
+    errors = check_plan(journey, endpoints, actors, s["sandbox"])
     if errors:
         raise UsageError(f"The plan for '{goal}' failed the safety checker: {errors[0]}")
     if s["reset_path"]:
@@ -136,7 +139,8 @@ async def run_goal(goal: str, s: dict, endpoints: list[dict], quiet: bool = Fals
             say(f"  {mark}  {data['actor']:<7} {data['method']:<5} {data['path']:<22} {data['status']}  {dim(str(data['latency_ms']) + ' ms')}")
 
     t0 = time.perf_counter()
-    res = await run_journey(journey, endpoints, s["base_url"], s["users"], emit)
+    res = await run_journey(journey, endpoints, s["base_url"], s["users"], emit, sandbox=s["sandbox"],
+                            explain=explain if s["planner"] == "ai" else None)
     res["goal"] = goal
     res["planner"] = journey["planner"]
     res["fallback"] = fallback
@@ -199,8 +203,9 @@ async def cmd_run(args) -> int:
     else:
         print_findings(res["finding_list"])
         say("")
-        say(summary_line(res["passed"], res["failed"], len(res["finding_list"]), stop, s["fail_on"]))
-    return 1 if stop else 0
+        say(summary_line(res["passed"], res["failed"], len(res["finding_list"]), stop, s["fail_on"],
+                         res["status"] == "incomplete"))
+    return 1 if stop else 2 if res["status"] == "incomplete" else 0
 
 
 async def cmd_check(args) -> int:
@@ -217,23 +222,60 @@ async def cmd_check(args) -> int:
     stop = blocking(findings, s["fail_on"])
     passed, failed = sum(r["passed"] for r in results), sum(r["failed"] for r in results)
     say("")
-    say(summary_line(passed, failed, len(findings), stop, s["fail_on"]))
+    incomplete = any(r.get("status") == "incomplete" for r in results)
+    say(summary_line(passed, failed, len(findings), stop, s["fail_on"], incomplete))
     if args.report:
         out = Path(args.report)
         out.mkdir(parents=True, exist_ok=True)
-        report = {"base_url": s["base_url"], "fail_on": s["fail_on"], "release_allowed": not stop,
+        report = {"base_url": s["base_url"], "fail_on": s["fail_on"], "release_allowed": not stop and not incomplete,
                   "passed": passed, "failed": failed, "goals": [{k: v for k, v in r.items() if k != "finding_list"} for r in results],
                   "findings": findings}
         (out / "sentinel-report.json").write_text(json.dumps(report, indent=2), "utf-8")
         (out / "sentinel-report.md").write_text(markdown_report(report), "utf-8")
         say(dim(f"Report written to {out / 'sentinel-report.json'} and {out / 'sentinel-report.md'}"))
-    return 1 if stop else 0
+    return 1 if stop else 2 if incomplete else 0
 
 
-def summary_line(passed: int, failed: int, n: int, stop: list, fail_on: str) -> str:
+async def cmd_compare(args) -> int:
+    """SentinelAPI next to the two testers from the report, on the same API."""
+    cfg = load_config(args.config)
+    s = settings(args, cfg)
+    goals = cfg.get("goals") or []
+    endpoints = await fetch_endpoints(s["base_url"])
+
+    async def reset():
+        if s["reset_path"]:
+            async with httpx.AsyncClient(timeout=10) as c:
+                (await c.post(s["base_url"] + s["reset_path"])).raise_for_status()
+
+    await reset()
+    single = await one_at_a_time(endpoints, s["base_url"], s["users"]["user_a"])
+    found = set()
+    for goal in goals:
+        res = await run_goal(goal, s, endpoints, quiet=True)
+        found |= {f["category"] for f in res["finding_list"]}
+    say(bold("Comparison on " + s["base_url"]))
+    say(f"  one-at-a-time tester: {single['requests']} requests, {len(single['problems'])} failed calls")
+    for p in single["problems"]:
+        say(dim(f"      {p}"))
+    await reset()
+    try:
+        agent = await plain_agent("Find bugs in this API", endpoints, s["base_url"], s["users"])
+        say(f"  plain AI agent:       {agent['requests']} requests, {len(agent['problems'])} problems claimed")
+        for p in agent["problems"]:
+            say(dim(f"      {p}"))
+    except PlannerError as e:
+        say(orange(f"  plain AI agent:       not run ({e})"))
+    say(f"  SentinelAPI:          {len(found)} kinds of problem: {', '.join(sorted(found)) or 'none'}")
+    return 0
+
+
+def summary_line(passed: int, failed: int, n: int, stop: list, fail_on: str, incomplete: bool = False) -> str:
     head = f"{passed} steps passed, {failed} failed, {n} problems."
     if stop:
         return red(bold(f"FAILED  {head} {len(stop)} at or above '{fail_on}': release blocked."))
+    if incomplete:
+        return orange(bold(f"INCOMPLETE  {head} A run stopped before its last step: release not cleared."))
     return green(bold(f"PASSED  {head} Nothing at or above '{fail_on}': release allowed."))
 
 
@@ -257,20 +299,28 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("source", help="folder, .zip file or https://github.com/owner/repo")
     sc.add_argument("--base", help="running API address, to compare code against the live API")
 
-    for name, helptext in (("run", "run one goal"), ("check", "run every goal in sentinel.json; the release gate")):
+    for name, helptext in (("run", "run one goal"), ("check", "run every goal in sentinel.json; the release gate"),
+                           ("compare", "compare with a one-at-a-time tester and a plain AI agent")):
         c = sub.add_parser(name, help=helptext)
         if name == "run":
             c.add_argument("--goal", required=True, help="plain-language goal, e.g. \"Users must not see each other's orders\"")
             c.add_argument("--json", action="store_true", help="print the result as JSON")
-        else:
+        elif name == "check":
             c.add_argument("--report", help="folder to write sentinel-report.json and .md into")
+        c.add_argument("--sandbox", action="store_true", help="allow PUT, PATCH and DELETE on a throwaway server")
         c.add_argument("--config", help=f"settings file (default: {DEFAULT_CONFIG} if present)")
         c.add_argument("--base", help="API address, overrides base_url")
         c.add_argument("--planner", choices=["rules", "ai"], help="journey planner (default: rules)")
         c.add_argument("--fail-on", choices=["critical", "high", "medium", "none"], help="lowest severity that fails (default: high)")
 
     args = p.parse_args(argv)
-    handler = {"scan": cmd_scan, "run": cmd_run, "check": cmd_check}[args.cmd]
+    env = Path(__file__).resolve().parent.parent / ".env"
+    if env.exists():  # same file the web app reads; real environment variables win
+        for line in env.read_text("utf-8-sig").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and not line.lstrip().startswith("#"):
+                os.environ.setdefault(key.strip(), value.strip())
+    handler = {"scan": cmd_scan, "run": cmd_run, "check": cmd_check, "compare": cmd_compare}[args.cmd]
     try:
         return asyncio.run(handler(args))
     except (UsageError, RepoError) as e:

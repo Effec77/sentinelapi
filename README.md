@@ -12,14 +12,14 @@ uv sync
 ```
 Open http://localhost:8000. ShopLite (demo target) runs on :8001 with faults `F1,F2,F3,F4`.
 
-## Demo script
-1. **Import & Overview** → Sample repo → **Scan** (12 routes found in the code) → **Connect & compare**.
-   Point out the 3 *hidden* routes (`/__reset`, `/__faults`) that are in the code but not documented.
-2. **API Map** → explain the links (token, productId, id→orderId, dashed stock rule).
-3. **Run Console** → G1 → step 5 `get_order_as_b` fails (critical: one user reads another's order).
-4. **Findings** → *Repeat & shrink* (happens every time), *Download as pytest*, then **Apply fix & re-check** → "Fix verified".
-5. **Request Builder** → send `GET /orders/1` as user_b by hand, like Postman, with automatic checks.
-6. **Safety Checks** → 7 / 7 dangerous plans blocked before sending.
+## Using the website
+1. **Connect API**: give a GitHub link or `.zip` of your API code, the running API's address and two test users.
+2. **API map**: see which values each endpoint gives to the next.
+3. **Run test**: write a goal, or pick a suggested one.
+4. **Findings**: repeat and shrink, download as pytest, fix your code, then re-check.
+
+The API needs an OpenAPI 3 description and an endpoint with operationId `login` that returns a `token`.
+A `/__reset` route in the code is used, if present, to start every run from the same state.
 
 AI planner: set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`) in `.env`. Without a key it falls back to the
 rule-based planner and says so. With `LLM_MODE=replay`, answers are saved in `.llm_cache/` and reused offline.
